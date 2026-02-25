@@ -11,8 +11,20 @@
       "resizeMode": "contain",
       "backgroundColor": "#0A0A1A"
     },
-    "assetBundlePatterns": ["assets/*"],
-    "ios": { "supportsTablet": true },
-    "android": { "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#0A0A1A" } }
+    "assetBundlePatterns": [
+      "assets/*"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0A0A1A"
+      }
+    },
+    "plugins": [
+      "expo-asset"
+    ]
   }
 }
