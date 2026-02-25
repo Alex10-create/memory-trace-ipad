@@ -3,9 +3,6 @@ import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from
 import Svg, { Polyline, Line, Circle } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
-import { useFonts, Outfit_400Regular, Outfit_700Bold } from '@expo-google-fonts/outfit';
-import { SpaceMono_400Regular } from '@expo-google-fonts/space-mono';
-import AppLoading from 'expo-app-loading';
 import Animated, { useSharedValue, useAnimatedProps, withTiming, Easing } from 'react-native-reanimated';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -80,8 +77,6 @@ function calcScore(orig, drawn, size) {
 }
 
 export default function App() {
-  const [fontsLoaded] = useFonts({ Outfit_400Regular, Outfit_700Bold, SpaceMono_400Regular });
-  if (!fontsLoaded) return <AppLoading />;
   const [tab, setTab] = useState('home');
   const [gameActive, setGameActive] = useState(false);
   const [mode, setMode] = useState(null);
