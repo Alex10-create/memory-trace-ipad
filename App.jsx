@@ -6,6 +6,10 @@ import { Audio } from 'expo-av';
 import { useFonts, Outfit_400Regular, Outfit_700Bold } from '@expo-google-fonts/outfit';
 import { SpaceMono_400Regular } from '@expo-google-fonts/space-mono';
 import AppLoading from 'expo-app-loading';
+import Animated, { useSharedValue, useAnimatedProps, withTiming, Easing } from 'react-native-reanimated';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
 
 /* Data (copied/adapted) */
 const MODES = [
@@ -86,8 +90,6 @@ export default function App() {
   const [drawn, setDrawn] = useState([]);
   const [drawing, setDrawing] = useState(false);
   const [score, setScore] = useState(null);
-  const [fadeOp, setFadeOp] = useState(1);
-  const [ghostP, setGhostP] = useState(0);
   const [memScore, setMemScore] = useState(742);
   const [sIdx, setSIdx] = useState(0);
   const [sPats, setSPats] = useState([]);
@@ -95,6 +97,18 @@ export default function App() {
   const timers = useRef({});
   const containerRef = useRef(null);
   const SIZE = Math.min(Dimensions.get('window').width - 40, 360);
+  const fade = useSharedValue(1);
+  const ghost = useSharedValue(0);
+  const resultProgress = useSharedValue(0);
+
+  const patternAnimatedProps = useAnimatedProps(() => ({ opacity: fade.value }));
+  const ghostAnimatedProps = useAnimatedProps(() => ({ opacity: ghost.value }));
+  const circleAnimatedProps = useAnimatedProps(() => {
+    const c = 2 * Math.PI * 48;
+    const prog = resultProgress.value;
+    const dash = c * prog;
+    return { strokeDasharray: `${dash} ${Math.max(0, c - dash)}`, strokeDashoffset: `${c * (1 - prog)}` };
+  });
 
   useEffect(() => {
     return () => {
@@ -113,8 +127,8 @@ export default function App() {
     setPhase('showing');
     setDrawn([]);
     setScore(null);
-    setFadeOp(1);
-    setGhostP(0);
+    fade.value = 1;
+    ghost.value = 0;
     setSIdx(0);
 
     const pats = PATTERNS[m.id] || PATTERNS.memory;
@@ -138,28 +152,15 @@ export default function App() {
     }
 
     if (m.id === 'ghost') {
-      let prog = 0;
-      const anim = () => {
-        prog += 0.02;
-        if (prog >= 1) { setGhostP(1); setTimeout(() => setPhase('drawing'), 300); return; }
-        setGhostP(prog);
-        timers.current.ghost = requestAnimationFrame(anim);
-      };
-      timers.current.ghost = requestAnimationFrame(anim);
+      ghost.value = withTiming(1, { duration: 1200, easing: Easing.out(Easing.cubic) });
+      timers.current.ghost = setTimeout(() => setPhase('drawing'), 1400);
       return;
     }
 
     timers.current.main = setTimeout(() => {
       if (m.id === 'fade') {
         setPhase('drawing');
-        let op = 1;
-        const fade = () => {
-          op -= 0.02;
-          if (op <= 0) { setFadeOp(0); return; }
-          setFadeOp(op);
-          timers.current.fade = requestAnimationFrame(fade);
-        };
-        timers.current.fade = requestAnimationFrame(fade);
+        fade.value = withTiming(0, { duration: 1400, easing: Easing.out(Easing.cubic) });
       } else {
         setPhase('drawing');
       }
@@ -206,6 +207,7 @@ export default function App() {
     setScore(s);
     setPhase('result');
     if (s >= 60) setMemScore(prev => prev + Math.floor(s / 10));
+    resultProgress.value = withTiming(s / 100, { duration: 800, easing: Easing.out(Easing.cubic) });
     triggerEffects(s);
   };
 
@@ -215,16 +217,14 @@ export default function App() {
       return (
         <>
           <Line x1={SIZE/2} y1={0} x2={SIZE/2} y2={SIZE} stroke={'rgba(255,255,255,0.15)'} strokeWidth={2} />
-          <Polyline points={toPointsString(pattern)} fill="none" stroke={'rgba(255,255,255,0.9)'} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          <AnimatedPolyline animatedProps={patternAnimatedProps} points={toPointsString(pattern)} fill="none" stroke={'rgba(255,255,255,0.9)'} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
         </>
       );
     }
     if (mode?.id === 'ghost') {
-      // strokeDasharray and offset not directly supported; show same polyline with alpha
-      return <Polyline points={toPointsString(pattern)} fill="none" stroke={'rgba(108,92,231,0.9)'} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" opacity={ghostP} />;
+      return <AnimatedPolyline animatedProps={ghostAnimatedProps} points={toPointsString(pattern)} fill="none" stroke={'rgba(108,92,231,0.9)'} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" />;
     }
-    const opacity = mode?.id === 'fade' ? fadeOp : 1;
-    return <Polyline points={toPointsString(pattern)} fill="none" stroke={`rgba(255,255,255,${opacity * 0.9})`} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" />;
+    return <AnimatedPolyline animatedProps={patternAnimatedProps} points={toPointsString(pattern)} fill="none" stroke={`rgba(255,255,255,0.9)`} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" />;
   };
 
   const sColor = score >= 80 ? '#00E676' : score >= 50 ? '#FFD600' : '#FF5252';
@@ -268,7 +268,7 @@ export default function App() {
             <View style={{ width: 110, height: 110, marginBottom: 12, alignItems: 'center', justifyContent: 'center' }}>
               <Svg width={110} height={110} style={{ transform: [{ rotate: '-90deg' }] }}>
                 <Circle cx={55} cy={55} r={48} stroke={'rgba(255,255,255,0.06)'} strokeWidth={7} fill="none" />
-                <Circle cx={55} cy={55} r={48} stroke={sColor} strokeWidth={7} strokeLinecap="round" strokeDasharray={`${score * 3.01} ${301 - score * 3.01}`} fill="none" />
+                <AnimatedCircle cx={55} cy={55} r={48} stroke={sColor} strokeWidth={7} strokeLinecap="round" fill="none" animatedProps={circleAnimatedProps} />
               </Svg>
               <View style={{ position: 'absolute', alignItems: 'center' }}>
                 <Text style={{ fontSize: 28, fontWeight: '900', color: sColor }}>{score}%</Text>
