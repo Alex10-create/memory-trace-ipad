@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, Animated, Easing, Switch } from 'react-native';
-import Svg, { Polyline, Line, Circle } from 'react-native-svg';
+import Svg, { Polyline, Line, Circle, Path, Rect } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
 
@@ -17,6 +17,7 @@ const MODES = [
 
 const PATTERNS = {
   memory: [
+    // star
     (s) => {
       const cx = s/2, cy = s/2, r = s*0.38, ir = s*0.15, pts = [];
       for (let i = 0; i < 5; i++) {
@@ -26,9 +27,54 @@ const PATTERNS = {
       }
       return pts;
     },
+    // triangle
     (s) => [[s/2, s*0.12], [s*0.88, s*0.88], [s*0.12, s*0.88], [s/2, s*0.12]],
+    // diamond
     (s) => [[s/2, s*0.08], [s*0.88, s/2], [s/2, s*0.92], [s*0.12, s/2], [s/2, s*0.08]],
+    // arrow
     (s) => [[s/2, s*0.15], [s*0.85, s*0.45], [s*0.65, s*0.45], [s*0.65, s*0.85], [s*0.35, s*0.85], [s*0.35, s*0.45], [s*0.15, s*0.45], [s/2, s*0.15]],
+    // hexagon
+    (s) => {
+      const cx = s/2, cy = s/2, r = s*0.38, pts = [];
+      for (let i = 0; i <= 6; i++) { const a = -Math.PI/2 + i*Math.PI/3; pts.push([cx + r*Math.cos(a), cy + r*Math.sin(a)]); }
+      return pts;
+    },
+    // heart
+    (s) => {
+      const p = [];
+      for (let i = 0; i <= 50; i++) {
+        const t = i/50 * Math.PI * 2;
+        const x = 16 * Math.pow(Math.sin(t), 3);
+        const y = -(13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t));
+        p.push([s/2 + x*s/48, s*0.45 + y*s/48]);
+      }
+      return p;
+    },
+    // lightning bolt
+    (s) => [[s*0.55, s*0.1], [s*0.35, s*0.42], [s*0.55, s*0.42], [s*0.4, s*0.9], [s*0.7, s*0.48], [s*0.5, s*0.48], [s*0.55, s*0.1]],
+    // house
+    (s) => [[s/2, s*0.12], [s*0.85, s*0.4], [s*0.85, s*0.88], [s*0.15, s*0.88], [s*0.15, s*0.4], [s/2, s*0.12]],
+    // hourglass
+    (s) => [[s*0.2, s*0.12], [s*0.8, s*0.12], [s/2, s/2], [s*0.8, s*0.88], [s*0.2, s*0.88], [s/2, s/2], [s*0.2, s*0.12]],
+    // crescent
+    (s) => {
+      const p = [];
+      for (let i = 0; i <= 30; i++) { const a = -Math.PI/2 + i/30*Math.PI*2; p.push([s/2 + s*0.35*Math.cos(a), s/2 + s*0.35*Math.sin(a)]); }
+      for (let i = 30; i >= 0; i--) { const a = -Math.PI/2 + i/30*Math.PI*2; p.push([s*0.38 + s*0.3*Math.cos(a), s/2 + s*0.3*Math.sin(a)]); }
+      return p;
+    },
+    // pentagon
+    (s) => {
+      const cx = s/2, cy = s/2, r = s*0.38, pts = [];
+      for (let i = 0; i <= 5; i++) { const a = -Math.PI/2 + i*2*Math.PI/5; pts.push([cx + r*Math.cos(a), cy + r*Math.sin(a)]); }
+      return pts;
+    },
+    // spiral
+    (s) => {
+      const p = [], cx = s/2, cy = s/2;
+      for (let i = 0; i <= 80; i++) { const t = i/80; const a = t*Math.PI*4; const r = s*0.05 + t*s*0.32; p.push([cx + r*Math.cos(a), cy + r*Math.sin(a)]); }
+      return p;
+    },
   ],
   fade: [(s) => {
     const p = [];
@@ -37,13 +83,34 @@ const PATTERNS = {
   }],
   mirror: [(s) => [[s*0.5, s*0.12], [s*0.8, s*0.3], [s*0.65, s*0.55], [s*0.9, s*0.75], [s*0.5, s*0.88]]],
   speed: [
+    // square
     (s) => [[s*0.2, s*0.2], [s*0.8, s*0.2], [s*0.8, s*0.8], [s*0.2, s*0.8], [s*0.2, s*0.2]],
-    (s) => {
-      const cx = s/2, cy = s/2, r = s*0.35, p = [];
-      for (let i = 0; i <= 32; i++) { const a = i/32*Math.PI*2; p.push([cx + r*Math.cos(a), cy + r*Math.sin(a)]); }
-      return p;
-    },
+    // circle
+    (s) => { const cx=s/2,cy=s/2,r=s*0.35,p=[]; for(let i=0;i<=32;i++){const a=i/32*Math.PI*2; p.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]);} return p; },
+    // triangle
     (s) => [[s/2, s*0.15], [s*0.85, s*0.85], [s*0.15, s*0.85], [s/2, s*0.15]],
+    // diamond
+    (s) => [[s/2, s*0.1], [s*0.85, s/2], [s/2, s*0.9], [s*0.15, s/2], [s/2, s*0.1]],
+    // cross
+    (s) => [[s*0.35,s*0.15],[s*0.65,s*0.15],[s*0.65,s*0.35],[s*0.85,s*0.35],[s*0.85,s*0.65],[s*0.65,s*0.65],[s*0.65,s*0.85],[s*0.35,s*0.85],[s*0.35,s*0.65],[s*0.15,s*0.65],[s*0.15,s*0.35],[s*0.35,s*0.35],[s*0.35,s*0.15]],
+    // arrow right
+    (s) => [[s*0.1,s*0.35],[s*0.6,s*0.35],[s*0.6,s*0.15],[s*0.9,s/2],[s*0.6,s*0.85],[s*0.6,s*0.65],[s*0.1,s*0.65],[s*0.1,s*0.35]],
+    // star 4-point
+    (s) => [[s/2,s*0.1],[s*0.6,s*0.4],[s*0.9,s/2],[s*0.6,s*0.6],[s/2,s*0.9],[s*0.4,s*0.6],[s*0.1,s/2],[s*0.4,s*0.4],[s/2,s*0.1]],
+    // L-shape
+    (s) => [[s*0.2,s*0.15],[s*0.45,s*0.15],[s*0.45,s*0.7],[s*0.8,s*0.7],[s*0.8,s*0.85],[s*0.2,s*0.85],[s*0.2,s*0.15]],
+    // zigzag
+    (s) => [[s*0.1,s*0.3],[s*0.3,s*0.15],[s/2,s*0.3],[s*0.7,s*0.15],[s*0.9,s*0.3],[s*0.9,s*0.7],[s*0.7,s*0.85],[s/2,s*0.7],[s*0.3,s*0.85],[s*0.1,s*0.7],[s*0.1,s*0.3]],
+    // hexagon
+    (s) => { const cx=s/2,cy=s/2,r=s*0.38,p=[]; for(let i=0;i<=6;i++){const a=-Math.PI/2+i*Math.PI/3; p.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]);} return p; },
+    // rectangle tall
+    (s) => [[s*0.3,s*0.1],[s*0.7,s*0.1],[s*0.7,s*0.9],[s*0.3,s*0.9],[s*0.3,s*0.1]],
+    // trapezoid
+    (s) => [[s*0.3,s*0.2],[s*0.7,s*0.2],[s*0.85,s*0.8],[s*0.15,s*0.8],[s*0.3,s*0.2]],
+    // bowtie
+    (s) => [[s*0.15,s*0.2],[s*0.85,s*0.8],[s*0.85,s*0.2],[s*0.15,s*0.8],[s*0.15,s*0.2]],
+    // house
+    (s) => [[s/2,s*0.1],[s*0.85,s*0.4],[s*0.85,s*0.85],[s*0.15,s*0.85],[s*0.15,s*0.4],[s/2,s*0.1]],
   ],
   ghost: [(s) => {
     const p = [];
@@ -81,16 +148,24 @@ function calcScore(orig, drawn, size) {
     }
   }
   sampled.push(orig[orig.length - 1]);
-  let total = 0;
+  const thresh = size * 0.22;
+  // precision: how close drawn points are to original
+  let precTotal = 0;
   for (const dp of drawn) {
     let min = Infinity;
-    for (const op of sampled) {
-      const d = Math.hypot(dp[0] - op[0], dp[1] - op[1]);
-      if (d < min) min = d;
-    }
-    total += min;
+    for (const op of sampled) { const d = Math.hypot(dp[0] - op[0], dp[1] - op[1]); if (d < min) min = d; }
+    precTotal += min;
   }
-  return Math.max(0, Math.min(100, Math.round((1 - total / drawn.length / (size * 0.15)) * 100)));
+  const precision = Math.max(0, 1 - precTotal / drawn.length / thresh);
+  // coverage: how much of the original is covered by drawn points
+  let covTotal = 0;
+  for (const op of sampled) {
+    let min = Infinity;
+    for (const dp of drawn) { const d = Math.hypot(op[0] - dp[0], op[1] - dp[1]); if (d < min) min = d; }
+    covTotal += min;
+  }
+  const coverage = Math.max(0, 1 - covTotal / sampled.length / thresh);
+  return Math.max(0, Math.min(100, Math.round((precision * 0.5 + coverage * 0.5) * 100)));
 }
 
 /* ═══ MAIN COMPONENT ═══ */
@@ -113,10 +188,16 @@ export default function App() {
   const [sound, setSound] = useState(true);
   const [hapticOn, setHapticOn] = useState(true);
   const [pro, setPro] = useState(false);
+  const [passThreshold, setPassThreshold] = useState(60);
   const [dTab, setDTab] = useState('active');
   const [sTab, setSTab] = useState('week');
+  const [topFilter, setTopFilter] = useState('All');
+  const [showStreak, setShowStreak] = useState(false);
+  const [showPaywall, setShowPaywall] = useState(false);
+  const [planType, setPlanType] = useState('yearly');
 
   const timers = useRef({});
+  const mainScrollRef = useRef(null);
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const ghostAnim = useRef(new Animated.Value(0)).current;
   const resultAnim = useRef(new Animated.Value(0)).current;
@@ -137,7 +218,7 @@ export default function App() {
     };
   }, []);
 
-  const play = useCallback((m) => {
+  const startRound = useCallback((m, existingPattern) => {
     clearTimeout(timers.current.main);
     fadeAnim.stopAnimation();
     ghostAnim.stopAnimation();
@@ -155,8 +236,7 @@ export default function App() {
     setResultProg(0);
     setSIdx(0);
 
-    const pats = PATTERNS[m.id] || PATTERNS.memory;
-    const p = pats[Math.floor(Math.random() * pats.length)](SIZE);
+    const p = existingPattern || (PATTERNS[m.id] || PATTERNS.memory)[Math.floor(Math.random() * (PATTERNS[m.id] || PATTERNS.memory).length)](SIZE);
     setPattern(p);
 
     if (m.id === 'speed') {
@@ -190,6 +270,8 @@ export default function App() {
       }
     }, m.id === 'fade' ? 1500 : 2000);
   }, []);
+
+  const play = useCallback((m) => startRound(m, null), [startRound]);
 
   const triggerEffects = useCallback(async (s) => {
     try {
@@ -314,9 +396,16 @@ export default function App() {
               ))}
             </View>
 
-            <TouchableOpacity onPress={() => play(mode)} style={[st.primaryBtn, { backgroundColor: mode?.color || '#6C5CE7', width: '100%', marginTop: 12 }]}>
-              <Txt style={{ color: '#fff', fontWeight: '800' }}>Try Again</Txt>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', marginTop: 12, width: '100%', gap: 8 }}>
+              <TouchableOpacity onPress={() => startRound(mode, pattern)} style={[st.primaryBtn, { backgroundColor: mode?.color || '#6C5CE7', flex: 1 }]}>
+                <Txt style={{ color: '#fff', fontWeight: '800' }}>Try Again</Txt>
+              </TouchableOpacity>
+              {score >= passThreshold && (
+                <TouchableOpacity onPress={() => play(mode)} style={[st.primaryBtn, { backgroundColor: '#00E676', flex: 1 }]}>
+                  <Txt style={{ color: '#0A0A1A', fontWeight: '800' }}>Next →</Txt>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         )}
       </View>
@@ -326,46 +415,126 @@ export default function App() {
   /* ═══ TAB: HOME ═══ */
   const renderHome = () => (
     <View style={{ padding: 20 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <View>
-          <Txt style={{ color: '#6C5CE7', letterSpacing: 3, fontWeight: '700', fontSize: 11 }}>MEMORY</Txt>
-          <Txt style={{ fontSize: 30, fontWeight: '900' }}>Trace</Txt>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: -15, marginBottom: 20 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <TouchableOpacity onPress={() => setShowStreak(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Txt style={{ fontSize: 22 }}>🔥</Txt>
+            <Txt style={{ fontSize: 18, fontWeight: '900' }}>3</Txt>
+          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Txt style={{ fontSize: 18 }}>💎</Txt>
+            <Txt style={{ fontSize: 18, fontWeight: '900' }}>{memScore}</Txt>
+          </View>
         </View>
-        <View style={[st.card, { padding: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
-          <Txt>🔥</Txt><Txt style={{ fontWeight: '700' }}>3</Txt>
-        </View>
+        <TouchableOpacity onPress={() => setShowPaywall(true)} style={{ backgroundColor: '#FDCB6E', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Txt style={{ fontSize: 14 }}>🔓</Txt>
+          <Txt style={{ fontWeight: '800', fontSize: 13, color: '#1a1a2e' }}>Unlock</Txt>
+        </TouchableOpacity>
       </View>
+      <View style={{ height: 200 }} />
 
-      <View style={[st.largeCard, { marginBottom: 18 }]}>
-        <Txt style={{ color: 'rgba(255,255,255,0.5)', fontWeight: '600', letterSpacing: 1, fontSize: 11, marginBottom: 8 }}>YOUR MEMORY SCORE</Txt>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-          <Txt style={{ fontSize: 44, fontWeight: '900' }}>{memScore}</Txt>
-          <Txt style={{ color: '#00E676', fontWeight: '600', fontSize: 14 }}>+12 today</Txt>
-        </View>
-        <Txt style={{ color: 'rgba(255,255,255,0.4)', fontSize: 13, marginTop: 4 }}>Visual memory like a 24 year old</Txt>
-      </View>
+      {(() => {
+        const streak = 3;
+        const dayNames = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+        const today = (new Date().getDay() + 6) % 7; // 0=Mon
+        const daysToGo = 7 - streak;
+        return (
+          <View style={{ borderWidth: 1.5, borderColor: '#6C5CE7', borderRadius: 20, padding: 16, marginBottom: 18, backgroundColor: 'rgba(108,92,231,0.06)' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Txt style={{ fontSize: 18 }}>🔥</Txt>
+                <Txt style={{ fontSize: 16, fontWeight: '800' }}>{streak} Day Streak</Txt>
+              </View>
+              <Txt style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', fontWeight: '600' }}>{daysToGo} days to go</Txt>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              {dayNames.map((d, i) => {
+                const done = i < streak;
+                const isToday = i === today;
+                const isLast = i === 6;
+                return (
+                  <View key={i} style={{ alignItems: 'center', gap: 6 }}>
+                    <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: done ? 'rgba(253,203,110,0.15)' : isToday ? 'rgba(108,92,231,0.2)' : 'rgba(255,255,255,0.04)', alignItems: 'center', justifyContent: 'center', borderWidth: isToday ? 1.5 : 0, borderColor: '#6C5CE7' }}>
+                      <Txt style={{ fontSize: 16 }}>{done ? '🔥' : isLast ? '🏆' : isToday ? '💎' : '○'}</Txt>
+                    </View>
+                    <Txt style={{ fontSize: 10, fontWeight: '700', color: isToday ? '#fff' : done ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.25)' }}>{d}</Txt>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        );
+      })()}
 
-      <TouchableOpacity onPress={() => play(MODES[0])} style={{ backgroundColor: '#EE5A24', borderRadius: 20, padding: 18, marginBottom: 24 }}>
-        <Txt style={{ fontSize: 11, fontWeight: '700', letterSpacing: 2, opacity: 0.8, marginBottom: 4 }}>DAILY CHALLENGE</Txt>
-        <Txt style={{ fontSize: 18, fontWeight: '800' }}>Pattern #{new Date().getDate()}</Txt>
-        <Txt style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>1,247 attempts today</Txt>
-      </TouchableOpacity>
 
       <Txt style={{ color: 'rgba(255,255,255,0.4)', marginBottom: 14, fontWeight: '600', letterSpacing: 2, fontSize: 12 }}>TRAINING MODES</Txt>
-      {MODES.map(m => (
-        <TouchableOpacity key={m.id} onPress={() => play(m)} style={[st.card, { padding: 14, marginBottom: 8 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: m.color + '20', alignItems: 'center', justifyContent: 'center' }}>
-              <Txt style={{ fontSize: 20 }}>{m.icon}</Txt>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, paddingLeft: 20 }} contentContainerStyle={{ paddingRight: 20, gap: 12 }}>
+        {MODES.map(m => (
+          <TouchableOpacity key={m.id} onPress={() => play(m)} style={{ width: 140, height: 170, borderRadius: 20, backgroundColor: m.color + '18', borderWidth: 1, borderColor: m.color + '30', padding: 16, justifyContent: 'space-between' }}>
+            <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: m.color + '30', alignItems: 'center', justifyContent: 'center' }}>
+              <Txt style={{ fontSize: 22 }}>{m.icon}</Txt>
             </View>
-            <View style={{ flex: 1 }}>
-              <Txt style={{ fontWeight: '700', fontSize: 15 }}>{m.name}</Txt>
-              <Txt style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12, marginTop: 2 }}>{m.desc}</Txt>
+            <View>
+              <Txt style={{ fontWeight: '800', fontSize: 14, marginBottom: 4 }}>{m.name}</Txt>
+              <Txt style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, lineHeight: 15 }}>{m.desc}</Txt>
             </View>
-            <Txt style={{ color: 'rgba(255,255,255,0.2)' }}>›</Txt>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      {/* ── FILTERS + TOP 10 SECTION ── */}
+      {(() => {
+        const filters = ['All', 'Picked', 'Patterns', 'Speed', 'Focus', 'Hard'];
+        const allTops = [
+          { n: 1, title: 'Star Pattern', sub: 'Memory Draw', color: '#6C5CE7', icon: '⭐', tag: 'Patterns', modeIdx: 0 },
+          { n: 2, title: 'Speed Blitz', sub: 'Speed Recall', color: '#0984E3', icon: '⚡', tag: 'Speed', modeIdx: 3 },
+          { n: 3, title: 'Ghost Trail', sub: 'Ghost Path', color: '#FDCB6E', icon: '🌀', tag: 'Focus', modeIdx: 4 },
+          { n: 4, title: 'Mirror Shape', sub: 'Blind Mirror', color: '#E17055', icon: '🪞', tag: 'Hard', modeIdx: 2 },
+          { n: 5, title: 'Fade Master', sub: 'Fade Trace', color: '#00B894', icon: '👻', tag: 'Focus', modeIdx: 1 },
+          { n: 6, title: 'Diamond Rush', sub: 'Memory Draw', color: '#6C5CE7', icon: '💎', tag: 'Patterns', modeIdx: 0 },
+          { n: 7, title: 'Lightning', sub: 'Speed Recall', color: '#0984E3', icon: '🔥', tag: 'Speed', modeIdx: 3 },
+          { n: 8, title: 'Hex Grid', sub: 'Memory Draw', color: '#E17055', icon: '🔷', tag: 'Hard', modeIdx: 0 },
+        ];
+        const tops = topFilter === 'All' ? allTops
+          : topFilter === 'Picked' ? allTops.filter((_, i) => i < 3)
+          : allTops.filter(t => t.tag === topFilter);
+        return (
+          <View style={{ marginTop: 56 }}>
+            {/* Filter pills */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, paddingLeft: 20, marginBottom: 22 }} contentContainerStyle={{ paddingRight: 20, gap: 10 }}>
+              {filters.map(f => {
+                const active = topFilter === f;
+                return (
+                  <TouchableOpacity key={f} onPress={() => setTopFilter(f)} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20, backgroundColor: active ? '#6C5CE7' : 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: active ? '#6C5CE7' : 'rgba(255,255,255,0.08)' }}>
+                    <Txt style={{ fontSize: 13, fontWeight: '700', color: active ? '#fff' : 'rgba(255,255,255,0.5)' }}>{f === 'Picked' ? '💜 Picked' : f}</Txt>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            {/* Top 10 — title scrolls with cards */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, paddingLeft: 20 }} contentContainerStyle={{ paddingRight: 20, gap: 6, alignItems: 'center' }}>
+              <View style={{ width: 100, marginRight: 10 }}>
+                <Txt style={{ fontSize: 30, fontWeight: '900', lineHeight: 34 }}>Top 10</Txt>
+                <Txt style={{ color: 'rgba(255,255,255,0.4)', fontSize: 13, marginTop: 4, lineHeight: 18 }}>Trending{'\n'}Challenges</Txt>
+              </View>
+              {tops.map((t) => (
+                <TouchableOpacity key={t.n} onPress={() => play(MODES[t.modeIdx])} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Txt style={{ fontSize: 58, fontWeight: '900', color: 'rgba(255,255,255,0.08)', marginRight: -6, zIndex: 1 }}>{t.n}</Txt>
+                  <View style={{ width: 120, height: 140, borderRadius: 18, backgroundColor: t.color + '20', borderWidth: 1, borderColor: t.color + '30', padding: 12, justifyContent: 'space-between' }}>
+                    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.color + '35', alignItems: 'center', justifyContent: 'center' }}>
+                      <Txt style={{ fontSize: 18 }}>{t.icon}</Txt>
+                    </View>
+                    <View>
+                      <Txt style={{ fontWeight: '800', fontSize: 12 }}>{t.title}</Txt>
+                      <Txt style={{ color: 'rgba(255,255,255,0.4)', fontSize: 10, marginTop: 2 }}>{t.sub}</Txt>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
           </View>
-        </TouchableOpacity>
-      ))}
+        );
+      })()}
     </View>
   );
 
@@ -550,6 +719,12 @@ export default function App() {
         </View>
       </View>
 
+      <TouchableOpacity onPress={() => play(MODES[0])} style={{ backgroundColor: '#EE5A24', borderRadius: 20, padding: 18, marginBottom: 24 }}>
+        <Txt style={{ fontSize: 11, fontWeight: '700', letterSpacing: 2, opacity: 0.8, marginBottom: 4 }}>DAILY CHALLENGE</Txt>
+        <Txt style={{ fontSize: 18, fontWeight: '800' }}>Pattern #{new Date().getDate()}</Txt>
+        <Txt style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>1,247 attempts today</Txt>
+      </TouchableOpacity>
+
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 28 }}>
         {[{ l: 'Level', v: '14' }, { l: 'Streak', v: '3🔥' }, { l: 'Games', v: '187' }, { l: 'Duels', v: '12W' }].map(s => (
           <View key={s.l} style={[st.card, { flex: 1, borderRadius: 12, padding: 12, alignItems: 'center' }]}>
@@ -583,12 +758,25 @@ export default function App() {
       <Txt style={{ fontSize: 12, fontWeight: '600', letterSpacing: 2, color: 'rgba(255,255,255,0.4)', marginBottom: 12 }}>SETTINGS</Txt>
       <View style={[st.card, { borderRadius: 14, overflow: 'hidden', marginBottom: 20 }]}>
         {[{ l: 'Notifications', v: notif, set: setNotif, ic: '🔔' }, { l: 'Sound', v: sound, set: setSound, ic: '🔊' }, { l: 'Haptics', v: hapticOn, set: setHapticOn, ic: '📳' }].map((x, i) => (
-          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13, paddingHorizontal: 14, borderBottomWidth: i < 2 ? 1 : 0, borderBottomColor: 'rgba(255,255,255,0.04)' }}>
+          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)' }}>
             <Txt style={{ fontSize: 16 }}>{x.ic}</Txt>
             <Txt style={{ flex: 1, fontSize: 14, fontWeight: '600' }}>{x.l}</Txt>
             <Switch value={x.v} onValueChange={x.set} trackColor={{ false: 'rgba(255,255,255,0.1)', true: '#6C5CE7' }} thumbColor='#fff' />
           </View>
         ))}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13, paddingHorizontal: 14 }}>
+          <Txt style={{ fontSize: 16 }}>🎯</Txt>
+          <Txt style={{ flex: 1, fontSize: 14, fontWeight: '600' }}>Pass Threshold</Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity onPress={() => setPassThreshold(v => Math.max(40, v - 10))} style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' }}>
+              <Txt style={{ fontSize: 16, fontWeight: '700' }}>−</Txt>
+            </TouchableOpacity>
+            <Txt style={{ fontSize: 14, fontWeight: '800', color: '#6C5CE7', minWidth: 36, textAlign: 'center' }}>{passThreshold}%</Txt>
+            <TouchableOpacity onPress={() => setPassThreshold(v => Math.min(90, v + 10))} style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' }}>
+              <Txt style={{ fontSize: 16, fontWeight: '700' }}>+</Txt>
+            </TouchableOpacity>
+          </View>
+        </View>
       </View>
 
       <View style={[st.card, { borderRadius: 14, overflow: 'hidden', marginBottom: 24 }]}>
@@ -605,10 +793,198 @@ export default function App() {
     </View>
   );
 
+  /* ═══ STREAK SCREEN ═══ */
+  /* ═══ PAYWALL SCREEN ═══ */
+  if (showPaywall) {
+    const features = [
+      { icon: '🧠', text: 'Unlimited\ntraining\nmodes' },
+      { icon: '📊', text: 'Advanced\nstatistics &\ninsights' },
+      { icon: '🏆', text: '500+ Patterns\nto choose\nfrom' },
+    ];
+    return (
+      <View style={{ flex: 1, backgroundColor: '#0A0A1A' }}>
+        <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+          {/* Header gradient area */}
+          <View style={{ backgroundColor: '#1a1050', paddingTop: 60, paddingBottom: 30 }}>
+            <TouchableOpacity onPress={() => setShowPaywall(false)} style={{ position: 'absolute', top: 56, right: 20, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center', zIndex: 10 }}>
+              <Txt style={{ fontSize: 18, fontWeight: '700' }}>✕</Txt>
+            </TouchableOpacity>
+
+            <Txt style={{ fontSize: 26, fontWeight: '900', textAlign: 'center', lineHeight: 34, paddingHorizontal: 30, marginTop: 20 }}>Unlock Your Full{'\n'}Brain Potential</Txt>
+            <Txt style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', textAlign: 'center', marginTop: 8 }}>with Memory Trace Pro</Txt>
+
+            {/* Feature cards */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 28, paddingLeft: 20 }} contentContainerStyle={{ paddingRight: 20, gap: 12 }}>
+              {features.map((f, i) => (
+                <View key={i} style={{ width: 160, height: 180, borderRadius: 20, backgroundColor: 'rgba(108,92,231,0.2)', padding: 16, justifyContent: 'flex-end' }}>
+                  <Txt style={{ fontSize: 36, marginBottom: 10 }}>{f.icon}</Txt>
+                  <Txt style={{ fontSize: 14, fontWeight: '700', lineHeight: 20 }}>{f.text}</Txt>
+                </View>
+              ))}
+            </ScrollView>
+
+            <View style={{ alignItems: 'center', marginTop: 24 }}>
+              <Txt style={{ fontSize: 16, fontWeight: '800' }}>7 Days <Txt style={{ color: '#00E676', fontWeight: '800', fontSize: 16 }}>FREE</Txt></Txt>
+              <Txt style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', marginTop: 4 }}>⚡ Easy Cancellation</Txt>
+            </View>
+          </View>
+
+          {/* Pricing section */}
+          <View style={{ padding: 20 }}>
+            <Txt style={{ color: '#00E676', fontWeight: '800', fontSize: 16, textAlign: 'center', marginBottom: 16 }}>Nothing to pay today</Txt>
+
+            {/* Plan toggle */}
+            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
+              <TouchableOpacity onPress={() => setPlanType('monthly')} style={{ flex: 1, padding: 16, borderRadius: 16, borderWidth: 1.5, borderColor: planType === 'monthly' ? '#6C5CE7' : 'rgba(255,255,255,0.08)', backgroundColor: planType === 'monthly' ? 'rgba(108,92,231,0.1)' : 'rgba(255,255,255,0.03)', alignItems: 'center' }}>
+                <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: planType === 'monthly' ? '#6C5CE7' : 'rgba(255,255,255,0.2)', backgroundColor: planType === 'monthly' ? '#6C5CE7' : 'transparent', marginBottom: 8 }} />
+                <Txt style={{ fontWeight: '800', fontSize: 16 }}>Monthly</Txt>
+                <Txt style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12, marginTop: 4 }}>$9.99/mo</Txt>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setPlanType('yearly')} style={{ flex: 1, padding: 16, borderRadius: 16, borderWidth: 1.5, borderColor: planType === 'yearly' ? '#6C5CE7' : 'rgba(255,255,255,0.08)', backgroundColor: planType === 'yearly' ? 'rgba(108,92,231,0.1)' : 'rgba(255,255,255,0.03)', alignItems: 'center' }}>
+                <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: planType === 'yearly' ? '#6C5CE7' : 'rgba(255,255,255,0.2)', backgroundColor: planType === 'yearly' ? '#6C5CE7' : 'transparent', marginBottom: 8 }} />
+                <Txt style={{ fontWeight: '800', fontSize: 16 }}>Yearly</Txt>
+                <Txt style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12, marginTop: 4 }}>$49.99/yr</Txt>
+                <View style={{ position: 'absolute', top: -10, right: -6, backgroundColor: '#6C5CE7', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
+                  <Txt style={{ fontSize: 10, fontWeight: '800' }}>Save 58%</Txt>
+                </View>
+              </TouchableOpacity>
+            </View>
+
+            <Txt style={{ textAlign: 'center', color: 'rgba(255,255,255,0.4)', fontSize: 13, marginBottom: 20, lineHeight: 18 }}>
+              {planType === 'yearly' ? '7 Day Free Trial, Then Billed Yearly\nAt $49.99/yr' : '7 Day Free Trial, Then Billed\nMonthly At $9.99/mo'}
+            </Txt>
+
+            {/* Continue button */}
+            <TouchableOpacity onPress={() => { setPro(true); setShowPaywall(false); }} style={{ backgroundColor: '#FDCB6E', borderRadius: 20, padding: 18, alignItems: 'center', marginBottom: 16 }}>
+              <Txt style={{ fontWeight: '900', fontSize: 17, color: '#1a1a2e' }}>Continue</Txt>
+            </TouchableOpacity>
+
+            <Txt style={{ textAlign: 'center', color: 'rgba(255,255,255,0.25)', fontSize: 11, lineHeight: 16 }}>Recurring billing. Cancel anytime.{'\n'}Terms of Use · Privacy Policy</Txt>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (showStreak) {
+    const streak = 3;
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const todayDate = now.getDate();
+    const monthName = now.toLocaleString('en', { month: 'long' });
+    const firstDay = (new Date(year, month, 1).getDay() + 6) % 7; // 0=Mon
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const dayLabels = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+    const streakDays = [];
+    for (let i = 0; i < streak; i++) streakDays.push(todayDate - i);
+    const cells = [];
+    for (let i = 0; i < firstDay; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+    const progressPct = Math.min(100, (streak / 3) * 100);
+
+    return (
+      <View style={{ flex: 1, backgroundColor: '#0A0A1A' }}>
+        <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+          {/* Purple header */}
+          <View style={{ backgroundColor: '#6C5CE7', borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingTop: 70, paddingHorizontal: 24, paddingBottom: 40 }}>
+            <TouchableOpacity onPress={() => { setShowStreak(false); setTimeout(() => mainScrollRef.current?.scrollTo({ y: 0, animated: false }), 50); }} style={{ position: 'absolute', top: 56, right: 20, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', zIndex: 10 }}>
+              <Txt style={{ fontSize: 18, fontWeight: '700' }}>✕</Txt>
+            </TouchableOpacity>
+            <Txt style={{ fontSize: 28, fontWeight: '900', marginBottom: 8 }}>Streaks</Txt>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Txt style={{ fontSize: 64, fontWeight: '900' }}>{streak}</Txt>
+              <Txt style={{ fontSize: 40 }}>🔥</Txt>
+            </View>
+          </View>
+
+          <View style={{ padding: 20 }}>
+            {/* Build your streak card */}
+            <View style={{ backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 18, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+              <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' }}>
+                <Txt style={{ fontSize: 20 }}>🔥</Txt>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Txt style={{ fontWeight: '800', fontSize: 15, marginBottom: 3 }}>Build your streak!</Txt>
+                <Txt style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12, lineHeight: 17 }}>Play daily to grow your streak, unlock rewards, and earn more gems!</Txt>
+              </View>
+              <TouchableOpacity onPress={() => { setShowStreak(false); setTimeout(() => mainScrollRef.current?.scrollTo({ y: 0, animated: false }), 50); }}>
+                <Txt style={{ fontSize: 18, color: 'rgba(255,255,255,0.3)' }}>✕</Txt>
+              </TouchableOpacity>
+            </View>
+
+            {/* Challenge card */}
+            <View style={{ backgroundColor: 'rgba(108,92,231,0.12)', borderRadius: 20, padding: 18, marginBottom: 20, borderWidth: 1, borderColor: 'rgba(108,92,231,0.2)' }}>
+              <Txt style={{ fontWeight: '900', fontSize: 18, marginBottom: 4 }}>Get a 3 day streak</Txt>
+              <Txt style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13, marginBottom: 16, lineHeight: 18 }}>Keep your streak for 3 days to win a treasure chest. 🎁</Txt>
+              <View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                <View style={{ width: `${progressPct}%`, height: '100%', borderRadius: 4, backgroundColor: '#FDCB6E' }} />
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+                <Txt style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>🔥 {streak}/3 days</Txt>
+                <Txt style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>🏆 Reward</Txt>
+              </View>
+            </View>
+
+            {/* Calendar */}
+            <View style={{ backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 20, padding: 18, marginBottom: 20 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
+                <Txt style={{ fontSize: 17, fontWeight: '800' }}>{monthName} {year}</Txt>
+              </View>
+              <View style={{ flexDirection: 'row', marginBottom: 10 }}>
+                {dayLabels.map(d => (
+                  <View key={d} style={{ flex: 1, alignItems: 'center' }}>
+                    <Txt style={{ fontSize: 12, fontWeight: '700', color: 'rgba(255,255,255,0.35)' }}>{d}</Txt>
+                  </View>
+                ))}
+              </View>
+              {(() => {
+                const rows = [];
+                for (let r = 0; r < Math.ceil(cells.length / 7); r++) {
+                  const week = cells.slice(r * 7, r * 7 + 7);
+                  rows.push(
+                    <View key={r} style={{ flexDirection: 'row', marginBottom: 6 }}>
+                      {week.map((d, ci) => {
+                        const isToday = d === todayDate;
+                        const isStreak = d && streakDays.includes(d);
+                        const isPast = d && d < todayDate;
+                        return (
+                          <View key={ci} style={{ flex: 1, alignItems: 'center', paddingVertical: 6 }}>
+                            {d ? (
+                              <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: isToday ? '#FDCB6E' : isStreak ? 'rgba(108,92,231,0.35)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                                <Txt style={{ fontSize: 14, fontWeight: isToday || isStreak ? '800' : '500', color: isToday ? '#1a1a2e' : isPast ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.3)' }}>{d}</Txt>
+                                {isStreak && !isToday && <Txt style={{ fontSize: 8, marginTop: -2 }}>🔥</Txt>}
+                              </View>
+                            ) : <View style={{ width: 34, height: 34 }} />}
+                          </View>
+                        );
+                      })}
+                    </View>
+                  );
+                }
+                return rows;
+              })()}
+            </View>
+
+            {/* Streak Freeze */}
+            <View style={{ backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 20, padding: 18, marginBottom: 20 }}>
+              <Txt style={{ fontWeight: '900', fontSize: 17, marginBottom: 6 }}>Streak Freeze</Txt>
+              <Txt style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13, lineHeight: 18, marginBottom: 14 }}>Protect your streak if you miss a day of playing. Use gems to activate.</Txt>
+              <TouchableOpacity style={{ backgroundColor: '#6C5CE7', borderRadius: 14, padding: 14, alignItems: 'center' }}>
+                <Txt style={{ fontWeight: '800', fontSize: 14 }}>Activate for 50 💎</Txt>
+              </TouchableOpacity>
+            </View>
+
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
   /* ═══ MAIN LAYOUT ═══ */
   return (
     <View style={{ flex: 1, backgroundColor: '#0A0A1A' }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 10, paddingTop: 70 }}>
+      <ScrollView ref={mainScrollRef} contentContainerStyle={{ paddingBottom: 10, paddingTop: 70 }}>
         {tab === 'home' && renderHome()}
         {tab === 'stats' && renderStats()}
         {tab === 'duel' && renderDuel()}
@@ -616,12 +992,42 @@ export default function App() {
       </ScrollView>
 
       <View style={st.tabBar}>
-        {[{ key: 'home', icon: '🏠' }, { key: 'stats', icon: '📊' }, { key: 'duel', icon: '⚔️' }, { key: 'profile', icon: '👤' }].map(t => (
-          <TouchableOpacity key={t.key} onPress={() => setTab(t.key)} style={{ alignItems: 'center', paddingHorizontal: 12, paddingVertical: 4 }}>
-            <Txt style={{ fontSize: 20, opacity: tab === t.key ? 1 : 0.35 }}>{t.icon}</Txt>
-            <Txt style={{ fontSize: 10, fontWeight: '700', color: tab === t.key ? '#6C5CE7' : '#fff', textTransform: 'capitalize' }}>{t.key}</Txt>
-          </TouchableOpacity>
-        ))}
+        {[
+          { key: 'home', icon: (c) => (
+            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+              <Path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V10.5z" stroke={c} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+              <Path d="M9 21V14h6v7" stroke={c} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          )},
+          { key: 'stats', icon: (c) => (
+            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+              <Rect x={3} y={12} width={4} height={9} rx={1} stroke={c} strokeWidth={1.8} />
+              <Rect x={10} y={6} width={4} height={15} rx={1} stroke={c} strokeWidth={1.8} />
+              <Rect x={17} y={3} width={4} height={18} rx={1} stroke={c} strokeWidth={1.8} />
+            </Svg>
+          )},
+          { key: 'duel', icon: (c) => (
+            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+              <Path d="M6 4l3 3-4 4 2 2 4-4 3 3V4H6z" stroke={c} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+              <Path d="M18 20l-3-3 4-4-2-2-4 4-3-3v8h8z" stroke={c} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          )},
+          { key: 'profile', icon: (c) => (
+            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+              <Circle cx={12} cy={8} r={4.5} stroke={c} strokeWidth={1.8} />
+              <Path d="M4 21c0-3.5 3.6-6.5 8-6.5s8 3 8 6.5" stroke={c} strokeWidth={1.8} strokeLinecap="round" />
+            </Svg>
+          )},
+        ].map(t => {
+          const active = tab === t.key;
+          const color = active ? '#fff' : 'rgba(255,255,255,0.3)';
+          return (
+            <TouchableOpacity key={t.key} onPress={() => setTab(t.key)} style={{ alignItems: 'center', paddingHorizontal: 16, paddingVertical: 6 }}>
+              {t.icon(color)}
+              {active && <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#6C5CE7', marginTop: 5 }} />}
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );
@@ -637,5 +1043,5 @@ const st = StyleSheet.create({
   largeCard: { backgroundColor: 'rgba(108,92,231,0.08)', borderRadius: 20, padding: 16, borderWidth: 1, borderColor: 'rgba(108,92,231,0.12)' },
   statCard: { flex: 1, borderRadius: 12, padding: 12, marginHorizontal: 6, alignItems: 'center' },
   primaryBtn: { padding: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  tabBar: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)', flexDirection: 'row', justifyContent: 'space-around', paddingTop: 8, paddingBottom: 34, backgroundColor: '#0A0A1A' },
+  tabBar: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)', flexDirection: 'row', justifyContent: 'space-around', paddingTop: 10, paddingBottom: 34, backgroundColor: 'rgba(10,10,26,0.95)' },
 });
