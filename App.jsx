@@ -121,7 +121,8 @@ export default function App() {
   const ghostAnim = useRef(new Animated.Value(0)).current;
   const resultAnim = useRef(new Animated.Value(0)).current;
 
-  const SIZE = Math.min(Dimensions.get('window').width - 40, 360);
+  const SIZE = Math.min(Dimensions.get('window').width - 32, 440);
+  const DRAW_H = SIZE + 70;
   const CIRC = 2 * Math.PI * 48;
 
   useEffect(() => {
@@ -265,7 +266,7 @@ export default function App() {
         <View style={st.level}><Txt style={{ fontWeight: '700' }}>Lv.1</Txt></View>
       </View>
 
-      <View style={{ height: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+      <View style={{ height: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
         {phase === 'showing' && <View style={st.badge}><Txt style={{ color: '#6C5CE7' }}>👁️ Memorize</Txt></View>}
         {phase === 'drawing' && <View style={[st.badge, { backgroundColor: 'rgba(0,184,148,0.12)' }]}><Txt style={{ color: '#00B894' }}>✏️ Draw!</Txt></View>}
         {phase === 'result' && <View style={[st.badge, { backgroundColor: sColor + '22' }]}><Txt style={{ color: sColor }}>{score >= 90 ? '🔥 Incredible!' : score >= 70 ? '✨ Nice!' : score >= 50 ? '👀 Not bad' : '😅 Try again!'}</Txt></View>}
@@ -273,14 +274,14 @@ export default function App() {
 
       <View style={{ alignItems: 'center' }}>
         <View
-          style={[st.svgWrap, { width: SIZE, height: SIZE, borderColor: phase === 'drawing' ? (mode?.color || '#6C5CE7') + '60' : 'rgba(255,255,255,0.08)' }]}
+          style={[st.svgWrap, { width: SIZE, height: DRAW_H, borderColor: phase === 'drawing' ? (mode?.color || '#6C5CE7') + '60' : 'rgba(255,255,255,0.08)' }]}
           onStartShouldSetResponder={onResponderStart}
           onMoveShouldSetResponder={() => drawing}
           onResponderGrant={onResponderStart}
           onResponderMove={onResponderMove}
           onResponderRelease={onResponderEnd}
         >
-          <Svg width={SIZE} height={SIZE}>
+          <Svg width={SIZE} height={DRAW_H}>
             { (phase === 'showing' || (phase === 'drawing' && (mode?.id === 'fade' || mode?.id === 'mirror')) || (phase === 'showing' && mode?.id === 'ghost')) && renderPattern() }
             { phase === 'result' && pattern && <Polyline points={toPointsString(pattern)} fill="none" stroke={'rgba(108,92,231,0.3)'} strokeWidth={3} strokeDasharray={[6,4]} strokeLinecap="round" /> }
             { phase === 'drawing' && mode?.id === 'mirror' && <Line x1={SIZE/2} y1={0} x2={SIZE/2} y2={SIZE} stroke={'rgba(255,255,255,0.1)'} strokeWidth={2} strokeDasharray={[6,6]} /> }
@@ -313,14 +314,9 @@ export default function App() {
               ))}
             </View>
 
-            <View style={{ flexDirection: 'row', marginTop: 12, width: '100%', justifyContent: 'space-between' }}>
-              <TouchableOpacity onPress={() => play(mode)} style={[st.primaryBtn, { backgroundColor: mode?.color || '#6C5CE7', flex: 1, marginRight: 8 }]}>
-                <Txt style={{ color: '#fff', fontWeight: '800' }}>Try Again</Txt>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={exitGame} style={[st.card, { width: 50, alignItems: 'center', justifyContent: 'center' }]}>
-                <Txt style={{ fontSize: 18 }}>📤</Txt>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity onPress={() => play(mode)} style={[st.primaryBtn, { backgroundColor: mode?.color || '#6C5CE7', width: '100%', marginTop: 12 }]}>
+              <Txt style={{ color: '#fff', fontWeight: '800' }}>Try Again</Txt>
+            </TouchableOpacity>
           </View>
         )}
       </View>
@@ -632,7 +628,7 @@ export default function App() {
 }
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0A0A1A', paddingTop: 40, alignItems: 'center' },
+  container: { flex: 1, backgroundColor: '#0A0A1A', paddingTop: 70, alignItems: 'center' },
   header: { width: '100%', maxWidth: 420, paddingHorizontal: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   level: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
   badge: { backgroundColor: 'rgba(108,92,231,0.12)', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 6 },
