@@ -1,10 +1,12 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, Animated, Easing } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, Animated, Easing, Switch } from 'react-native';
 import Svg, { Polyline, Line, Circle } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
 
-/* Data (copied/adapted) */
+const Txt = (props) => <Text {...props} style={[{ color: '#fff' }, props.style]} />;
+
+/* ═══ DATA ═══ */
 const MODES = [
   { id: 'memory', name: 'Memory Draw', icon: '🧠', desc: 'Запомни узор за 2 сек', color: '#6C5CE7' },
   { id: 'fade', name: 'Fade Trace', icon: '👻', desc: 'Узор исчезает пока рисуешь', color: '#00B894' },
@@ -50,6 +52,25 @@ const PATTERNS = {
   }],
 };
 
+const HISTORY = [{d:'Mon',s:68},{d:'Tue',s:72},{d:'Wed',s:65},{d:'Thu',s:78},{d:'Fri',s:81},{d:'Sat',s:74},{d:'Sun',s:85}];
+const RECENT = [{m:'memory',s:87,t:'2 мин'},{m:'fade',s:63,t:'18 мин'},{m:'memory',s:92,t:'1 час'},{m:'speed',s:54,t:'2 часа'},{m:'mirror',s:71,t:'вчера'}];
+const DUELS = [
+  {id:1,op:'Alex K.',av:'🦊',my:84,th:77,st:'won',t:'3ч назад'},
+  {id:2,op:'Maria S.',av:'🐱',my:null,th:91,st:'pending',t:'5ч назад'},
+  {id:3,op:'David L.',av:'🐺',my:68,th:72,st:'lost',t:'вчера'},
+  {id:4,op:'Sophie R.',av:'🦋',my:93,th:88,st:'won',t:'2д назад'},
+];
+const ACHS = [
+  {i:'🎯',n:'First 90%+',d:'Score 90%+',ok:true},{i:'🔥',n:'Week Warrior',d:'7-day streak',ok:true},
+  {i:'⚡',n:'Speed Demon',d:'Under 5s',ok:false},{i:'🪞',n:'Mirror Master',d:'85%+ Mirror',ok:false},
+  {i:'🏆',n:'Daily Top 10',d:'Top 10 daily',ok:true},{i:'👻',n:'Ghost Whisperer',d:'80%+ Ghost',ok:false},
+  {i:'💯',n:'Perfectionist',d:'100% score',ok:false},{i:'🎮',n:'100 Games',d:'Play 100 games',ok:true},
+];
+const LEADERS = [
+  {r:1,n:'ProMemory',av:'🏅',s:97},{r:2,n:'BrainAce',av:'🧠',s:95},{r:3,n:'VisualKing',av:'👑',s:93},
+  {r:4,n:'You',av:'⭐',s:87,me:true},{r:5,n:'SharpEye',av:'🦅',s:85},{r:6,n:'PatternPro',av:'🎯',s:82},
+];
+
 function calcScore(orig, drawn, size) {
   if (!drawn || drawn.length < 5 || !orig || orig.length < 2) return 0;
   const sampled = [];
@@ -72,6 +93,7 @@ function calcScore(orig, drawn, size) {
   return Math.max(0, Math.min(100, Math.round((1 - total / drawn.length / (size * 0.15)) * 100)));
 }
 
+/* ═══ MAIN COMPONENT ═══ */
 export default function App() {
   const [tab, setTab] = useState('home');
   const [gameActive, setGameActive] = useState(false);
@@ -87,6 +109,12 @@ export default function App() {
   const [patternOpacity, setPatternOpacity] = useState(1);
   const [ghostOpacity, setGhostOpacity] = useState(0);
   const [resultProg, setResultProg] = useState(0);
+  const [notif, setNotif] = useState(true);
+  const [sound, setSound] = useState(true);
+  const [hapticOn, setHapticOn] = useState(true);
+  const [pro, setPro] = useState(false);
+  const [dTab, setDTab] = useState('active');
+  const [sTab, setSTab] = useState('week');
 
   const timers = useRef({});
   const fadeAnim = useRef(new Animated.Value(1)).current;
@@ -137,7 +165,7 @@ export default function App() {
       const next = () => {
         if (i < all.length) {
           setPattern(all[i]); setSIdx(i); i++;
-          timers.current.main = setTimeout(next, 1000);
+          timers.current.main = setTimeout(next, 1500);
         } else {
           setPattern(all[0]); setSIdx(0); setPhase('drawing');
         }
@@ -159,7 +187,7 @@ export default function App() {
       } else {
         setPhase('drawing');
       }
-    }, m.id === 'fade' ? 1200 : 1600);
+    }, m.id === 'fade' ? 1500 : 2000);
   }, []);
 
   const triggerEffects = useCallback(async (s) => {
@@ -225,26 +253,27 @@ export default function App() {
   const sColor = score >= 80 ? '#00E676' : score >= 50 ? '#FFD600' : '#FF5252';
   const dash = CIRC * resultProg;
 
+  /* ═══ GAME SCREEN ═══ */
   if (gameActive) return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={exitGame}><Text style={{ fontSize: 22 }}>←</Text></TouchableOpacity>
+    <View style={st.container}>
+      <View style={st.header}>
+        <TouchableOpacity onPress={exitGame}><Txt style={{ fontSize: 22 }}>←</Txt></TouchableOpacity>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={{ fontSize: 18 }}>{mode?.icon}</Text>
-          <Text style={{ fontSize: 16, fontWeight: '700' }}>{mode?.name}</Text>
+          <Txt style={{ fontSize: 18 }}>{mode?.icon}</Txt>
+          <Txt style={{ fontSize: 16, fontWeight: '700' }}>{mode?.name}</Txt>
         </View>
-        <View style={styles.level}><Text style={{ fontWeight: '700' }}>Lv.1</Text></View>
+        <View style={st.level}><Txt style={{ fontWeight: '700' }}>Lv.1</Txt></View>
       </View>
 
       <View style={{ height: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
-        {phase === 'showing' && <View style={styles.badge}><Text style={{ color: '#6C5CE7' }}>👁️ Memorize</Text></View>}
-        {phase === 'drawing' && <View style={[styles.badge, { backgroundColor: 'rgba(0,184,148,0.12)' }]}><Text style={{ color: '#00B894' }}>✏️ Draw!</Text></View>}
-        {phase === 'result' && <View style={[styles.badge, { backgroundColor: sColor + '22' }]}><Text style={{ color: sColor }}>{score >= 90 ? '🔥 Incredible!' : score >= 70 ? '✨ Nice!' : score >= 50 ? '👀 Not bad' : '😅 Try again!'}</Text></View>}
+        {phase === 'showing' && <View style={st.badge}><Txt style={{ color: '#6C5CE7' }}>👁️ Memorize</Txt></View>}
+        {phase === 'drawing' && <View style={[st.badge, { backgroundColor: 'rgba(0,184,148,0.12)' }]}><Txt style={{ color: '#00B894' }}>✏️ Draw!</Txt></View>}
+        {phase === 'result' && <View style={[st.badge, { backgroundColor: sColor + '22' }]}><Txt style={{ color: sColor }}>{score >= 90 ? '🔥 Incredible!' : score >= 70 ? '✨ Nice!' : score >= 50 ? '👀 Not bad' : '😅 Try again!'}</Txt></View>}
       </View>
 
       <View style={{ alignItems: 'center' }}>
         <View
-          style={[styles.svgWrap, { width: SIZE, height: SIZE, borderColor: phase === 'drawing' ? (mode?.color || '#6C5CE7') + '60' : 'rgba(255,255,255,0.08)' }]}
+          style={[st.svgWrap, { width: SIZE, height: SIZE, borderColor: phase === 'drawing' ? (mode?.color || '#6C5CE7') + '60' : 'rgba(255,255,255,0.08)' }]}
           onStartShouldSetResponder={onResponderStart}
           onMoveShouldSetResponder={() => drawing}
           onResponderGrant={onResponderStart}
@@ -267,7 +296,7 @@ export default function App() {
                 <Circle cx={55} cy={55} r={48} stroke={sColor} strokeWidth={7} strokeLinecap="round" fill="none" strokeDasharray={`${dash} ${Math.max(0, CIRC - dash)}`} />
               </Svg>
               <View style={{ position: 'absolute', alignItems: 'center' }}>
-                <Text style={{ fontSize: 28, fontWeight: '900', color: sColor }}>{score}%</Text>
+                <Txt style={{ fontSize: 28, fontWeight: '900', color: sColor }}>{score}%</Txt>
               </View>
             </View>
 
@@ -277,19 +306,19 @@ export default function App() {
                 { l: 'Precision', v: score >= 60 ? 'Good' : 'Low', c: score >= 60 ? '#00B894' : '#FDCB6E' },
                 { l: 'Flow', v: drawn.length > 30 ? 'Smooth' : 'Rough', c: drawn.length > 30 ? '#6C5CE7' : '#E17055' },
               ].map(m => (
-                <View key={m.l} style={[styles.statCard, { backgroundColor: 'rgba(255,255,255,0.03)' }]}>
-                  <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', fontWeight: '600' }}>{m.l}</Text>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: m.c }}>{m.v}</Text>
+                <View key={m.l} style={[st.statCard, { backgroundColor: 'rgba(255,255,255,0.03)' }]}>
+                  <Txt style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', fontWeight: '600' }}>{m.l}</Txt>
+                  <Txt style={{ fontSize: 14, fontWeight: '700', color: m.c }}>{m.v}</Txt>
                 </View>
               ))}
             </View>
 
             <View style={{ flexDirection: 'row', marginTop: 12, width: '100%', justifyContent: 'space-between' }}>
-              <TouchableOpacity onPress={() => play(mode)} style={[styles.primaryBtn, { backgroundColor: mode?.color || '#6C5CE7', flex: 1, marginRight: 8 }]}>
-                <Text style={{ color: '#fff', fontWeight: '800' }}>Try Again</Text>
+              <TouchableOpacity onPress={() => play(mode)} style={[st.primaryBtn, { backgroundColor: mode?.color || '#6C5CE7', flex: 1, marginRight: 8 }]}>
+                <Txt style={{ color: '#fff', fontWeight: '800' }}>Try Again</Txt>
               </TouchableOpacity>
-              <TouchableOpacity onPress={exitGame} style={[styles.card, { width: 50, alignItems: 'center', justifyContent: 'center' }]}>
-                <Text style={{ fontSize: 18 }}>📤</Text>
+              <TouchableOpacity onPress={exitGame} style={[st.card, { width: 50, alignItems: 'center', justifyContent: 'center' }]}>
+                <Txt style={{ fontSize: 18 }}>📤</Txt>
               </TouchableOpacity>
             </View>
           </View>
@@ -298,51 +327,303 @@ export default function App() {
     </View>
   );
 
-  /* Tab content: simplified home with modes */
-  return (
-    <View style={{ flex: 1, backgroundColor: '#0A0A1A' }}>
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <View>
-            <Text style={{ color: '#6C5CE7', letterSpacing: 3, fontWeight: '700' }}>MEMORY</Text>
-            <Text style={{ fontSize: 30, fontWeight: '900' }}>Trace</Text>
+  /* ═══ TAB: HOME ═══ */
+  const renderHome = () => (
+    <View style={{ padding: 20 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <View>
+          <Txt style={{ color: '#6C5CE7', letterSpacing: 3, fontWeight: '700', fontSize: 11 }}>MEMORY</Txt>
+          <Txt style={{ fontSize: 30, fontWeight: '900' }}>Trace</Txt>
+        </View>
+        <View style={[st.card, { padding: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+          <Txt>🔥</Txt><Txt style={{ fontWeight: '700' }}>3</Txt>
+        </View>
+      </View>
+
+      <View style={[st.largeCard, { marginBottom: 18 }]}>
+        <Txt style={{ color: 'rgba(255,255,255,0.5)', fontWeight: '600', letterSpacing: 1, fontSize: 11, marginBottom: 8 }}>YOUR MEMORY SCORE</Txt>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          <Txt style={{ fontSize: 44, fontWeight: '900' }}>{memScore}</Txt>
+          <Txt style={{ color: '#00E676', fontWeight: '600', fontSize: 14 }}>+12 today</Txt>
+        </View>
+        <Txt style={{ color: 'rgba(255,255,255,0.4)', fontSize: 13, marginTop: 4 }}>Visual memory like a 24 year old</Txt>
+      </View>
+
+      <TouchableOpacity onPress={() => play(MODES[0])} style={{ backgroundColor: '#EE5A24', borderRadius: 20, padding: 18, marginBottom: 24 }}>
+        <Txt style={{ fontSize: 11, fontWeight: '700', letterSpacing: 2, opacity: 0.8, marginBottom: 4 }}>DAILY CHALLENGE</Txt>
+        <Txt style={{ fontSize: 18, fontWeight: '800' }}>Pattern #{new Date().getDate()}</Txt>
+        <Txt style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>1,247 attempts today</Txt>
+      </TouchableOpacity>
+
+      <Txt style={{ color: 'rgba(255,255,255,0.4)', marginBottom: 14, fontWeight: '600', letterSpacing: 2, fontSize: 12 }}>TRAINING MODES</Txt>
+      {MODES.map(m => (
+        <TouchableOpacity key={m.id} onPress={() => play(m)} style={[st.card, { padding: 14, marginBottom: 8 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: m.color + '20', alignItems: 'center', justifyContent: 'center' }}>
+              <Txt style={{ fontSize: 20 }}>{m.icon}</Txt>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Txt style={{ fontWeight: '700', fontSize: 15 }}>{m.name}</Txt>
+              <Txt style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12, marginTop: 2 }}>{m.desc}</Txt>
+            </View>
+            <Txt style={{ color: 'rgba(255,255,255,0.2)' }}>›</Txt>
           </View>
-          <View style={[styles.card, { padding: 8 }]}>
-            <Text>🔥 <Text style={{ fontWeight: '700' }}>3</Text></Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+
+  /* ═══ TAB: STATS ═══ */
+  const renderStats = () => {
+    const avg = Math.round(HISTORY.reduce((a, b) => a + b.s, 0) / HISTORY.length);
+    const best = Math.max(...HISTORY.map(h => h.s));
+    return (
+      <View style={{ padding: 20 }}>
+        <Txt style={{ fontSize: 26, fontWeight: '900', marginBottom: 24 }}>Statistics</Txt>
+
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 24 }}>
+          {[{ l: 'Avg', v: `${avg}%`, c: '#6C5CE7' }, { l: 'Best', v: `${best}%`, c: '#00E676' }, { l: 'Games', v: '39', c: '#FDCB6E' }].map(x => (
+            <View key={x.l} style={[st.card, { flex: 1, borderRadius: 14, padding: 14, alignItems: 'center' }]}>
+              <Txt style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', fontWeight: '600', marginBottom: 6 }}>{x.l}</Txt>
+              <Txt style={{ fontSize: 20, fontWeight: '900', color: x.c }}>{x.v}</Txt>
+            </View>
+          ))}
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 18 }}>
+          {['week', 'month', 'all'].map(t => (
+            <TouchableOpacity key={t} onPress={() => setSTab(t)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, backgroundColor: sTab === t ? '#6C5CE7' : 'rgba(255,255,255,0.04)' }}>
+              <Txt style={{ fontSize: 13, fontWeight: '600', textTransform: 'capitalize' }}>{t}</Txt>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <View style={[st.card, { borderRadius: 18, padding: 18, marginBottom: 24 }]}>
+          <Txt style={{ fontSize: 13, fontWeight: '700', marginBottom: 14, color: 'rgba(255,255,255,0.6)' }}>Average Accuracy</Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 100 }}>
+            {HISTORY.map((h, i) => (
+              <View key={i} style={{ flex: 1, alignItems: 'center', gap: 3 }}>
+                <Txt style={{ fontSize: 9, fontWeight: '700', color: i === 6 ? '#6C5CE7' : 'rgba(255,255,255,0.4)' }}>{h.s}</Txt>
+                <View style={{ width: '100%', height: h.s / best * 70, borderRadius: 5, backgroundColor: i === 6 ? '#6C5CE7' : 'rgba(108,92,231,0.2)' }} />
+                <Txt style={{ fontSize: 9, fontWeight: '600', color: i === 6 ? '#fff' : 'rgba(255,255,255,0.3)' }}>{h.d}</Txt>
+              </View>
+            ))}
           </View>
         </View>
 
-        <View style={[styles.largeCard, { marginBottom: 18 }]}>
-          <Text style={{ color: 'rgba(255,255,255,0.6)', fontWeight: '700' }}>YOUR MEMORY SCORE</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-            <Text style={{ fontSize: 44, fontWeight: '900' }}>{memScore}</Text>
-            <Text style={{ color: '#00E676', fontWeight: '700' }}>+12 today</Text>
-          </View>
-          <Text style={{ color: 'rgba(255,255,255,0.4)' }}>Visual memory like a 24 year old</Text>
-        </View>
-
-        <Text style={{ color: 'rgba(255,255,255,0.4)', marginBottom: 8, fontWeight: '700' }}>TRAINING MODES</Text>
-        {MODES.map(m => (
-          <TouchableOpacity key={m.id} onPress={() => play(m)} style={[styles.card, { padding: 14, marginBottom: 8 }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: m.color + '22', alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 20 }}>{m.icon}</Text>
+        <Txt style={{ fontSize: 12, fontWeight: '600', letterSpacing: 2, color: 'rgba(255,255,255,0.4)', marginBottom: 12 }}>MODE PERFORMANCE</Txt>
+        {MODES.slice(0, 4).map((m, i) => {
+          const ms = [82, 67, 71, 58][i];
+          return (
+            <View key={m.id} style={[st.card, { borderRadius: 14, padding: 12, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+              <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: m.color + '20', alignItems: 'center', justifyContent: 'center' }}>
+                <Txt style={{ fontSize: 16 }}>{m.icon}</Txt>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: '700' }}>{m.name}</Text>
-                <Text style={{ color: 'rgba(255,255,255,0.4)' }}>{m.desc}</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
+                  <Txt style={{ fontSize: 13, fontWeight: '700' }}>{m.name}</Txt>
+                  <Txt style={{ fontSize: 13, fontWeight: '800', color: m.color }}>{ms}%</Txt>
+                </View>
+                <View style={{ width: '100%', height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.06)' }}>
+                  <View style={{ width: `${ms}%`, height: '100%', borderRadius: 2, backgroundColor: m.color }} />
+                </View>
               </View>
-              <Text style={{ color: 'rgba(255,255,255,0.2)' }}>›</Text>
             </View>
+          );
+        })}
+
+        <Txt style={{ fontSize: 12, fontWeight: '600', letterSpacing: 2, color: 'rgba(255,255,255,0.4)', marginTop: 20, marginBottom: 12 }}>RECENT GAMES</Txt>
+        {RECENT.map((g, i) => {
+          const m = MODES.find(x => x.id === g.m);
+          return (
+            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.03)', marginBottom: 4 }}>
+              <Txt>{m?.icon}</Txt>
+              <Txt style={{ flex: 1, fontSize: 13, fontWeight: '600' }}>{m?.name}</Txt>
+              <Txt style={{ fontSize: 13, fontWeight: '800', color: g.s >= 80 ? '#00E676' : g.s >= 60 ? '#FDCB6E' : '#FF5252' }}>{g.s}%</Txt>
+              <Txt style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)' }}>{g.t}</Txt>
+            </View>
+          );
+        })}
+      </View>
+    );
+  };
+
+  /* ═══ TAB: DUEL ═══ */
+  const renderDuel = () => {
+    const stCfg = { won: { c: '#00E676', bg: 'rgba(0,230,118,0.1)', l: 'WON 🎉' }, lost: { c: '#FF5252', bg: 'rgba(255,82,82,0.1)', l: 'LOST 😤' }, pending: { c: '#FDCB6E', bg: 'rgba(253,203,110,0.1)', l: '⏳ YOUR TURN' } };
+    const filtered = DUELS.filter(d => dTab === 'active' ? d.st === 'pending' : d.st !== 'pending');
+    return (
+      <View style={{ padding: 20 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+          <Txt style={{ fontSize: 26, fontWeight: '900' }}>Duels</Txt>
+          <View style={[st.card, { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
+            <Txt>🏆</Txt><Txt style={{ fontSize: 13, fontWeight: '700' }}>12W-3L</Txt>
+          </View>
+        </View>
+
+        <TouchableOpacity onPress={() => play(MODES[0])} style={{ backgroundColor: '#6C5CE7', borderRadius: 18, padding: 18, marginBottom: 20, alignItems: 'center' }}>
+          <Txt style={{ fontSize: 26, marginBottom: 6 }}>⚔️</Txt>
+          <Txt style={{ fontSize: 16, fontWeight: '800' }}>Start New Duel</Txt>
+          <Txt style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>Challenge a random opponent</Txt>
+        </TouchableOpacity>
+
+        <View style={[st.card, { borderRadius: 14, padding: 14, marginBottom: 20, flexDirection: 'row', alignItems: 'center', gap: 12, borderStyle: 'dashed' }]}>
+          <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: 'rgba(108,92,231,0.15)', alignItems: 'center', justifyContent: 'center' }}>
+            <Txt style={{ fontSize: 18 }}>🔗</Txt>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Txt style={{ fontSize: 14, fontWeight: '700' }}>Invite a Friend</Txt>
+            <Txt style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Share a challenge link</Txt>
+          </View>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 18 }}>
+          {['active', 'history'].map(t => (
+            <TouchableOpacity key={t} onPress={() => setDTab(t)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, backgroundColor: dTab === t ? '#6C5CE7' : 'rgba(255,255,255,0.04)' }}>
+              <Txt style={{ fontSize: 13, fontWeight: '600', textTransform: 'capitalize' }}>{t}</Txt>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {filtered.length === 0 && (
+          <View style={{ alignItems: 'center', padding: 36 }}>
+            <Txt style={{ fontSize: 36, marginBottom: 10 }}>{dTab === 'active' ? '✨' : '📭'}</Txt>
+            <Txt style={{ fontSize: 14, fontWeight: '600', color: 'rgba(255,255,255,0.3)' }}>{dTab === 'active' ? 'No pending duels' : 'No completed duels'}</Txt>
+          </View>
+        )}
+
+        {filtered.map(d => {
+          const cfg = stCfg[d.st];
+          return (
+            <TouchableOpacity key={d.id} onPress={() => d.st === 'pending' && play(MODES[0])} activeOpacity={d.st === 'pending' ? 0.7 : 1} style={[st.card, { borderRadius: 16, padding: 14, marginBottom: 10, borderColor: d.st === 'pending' ? 'rgba(253,203,110,0.3)' : 'rgba(255,255,255,0.06)' }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
+                <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' }}>
+                  <Txt style={{ fontSize: 20 }}>{d.av}</Txt>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Txt style={{ fontSize: 14, fontWeight: '700' }}>{d.op}</Txt>
+                  <Txt style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)' }}>{d.t}</Txt>
+                </View>
+                <View style={{ backgroundColor: cfg.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}>
+                  <Txt style={{ fontSize: 10, fontWeight: '800', color: cfg.c }}>{cfg.l}</Txt>
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 10, padding: 8, paddingHorizontal: 14 }}>
+                <View style={{ alignItems: 'center' }}>
+                  <Txt style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', fontWeight: '600' }}>YOU</Txt>
+                  <Txt style={{ fontSize: 18, fontWeight: '900', color: d.my ? (d.my > d.th ? '#00E676' : '#FF5252') : 'rgba(255,255,255,0.2)' }}>{d.my ?? '—'}</Txt>
+                </View>
+                <Txt style={{ fontSize: 14, color: 'rgba(255,255,255,0.12)', fontWeight: '800' }}>VS</Txt>
+                <View style={{ alignItems: 'center' }}>
+                  <Txt style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', fontWeight: '600' }}>THEM</Txt>
+                  <Txt style={{ fontSize: 18, fontWeight: '900', color: 'rgba(255,255,255,0.5)' }}>{d.th}</Txt>
+                </View>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+
+        <Txt style={{ fontSize: 12, fontWeight: '600', letterSpacing: 2, color: 'rgba(255,255,255,0.4)', marginTop: 20, marginBottom: 12 }}>DAILY LEADERBOARD</Txt>
+        <View style={[st.card, { borderRadius: 14, overflow: 'hidden' }]}>
+          {LEADERS.map((u, i) => (
+            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, paddingHorizontal: 14, backgroundColor: u.me ? 'rgba(108,92,231,0.1)' : 'transparent', borderBottomWidth: i < LEADERS.length - 1 ? 1 : 0, borderBottomColor: 'rgba(255,255,255,0.04)' }}>
+              <Txt style={{ width: 24, textAlign: 'center', fontSize: 12, fontWeight: '800', color: u.r <= 3 ? ['#FFD700', '#C0C0C0', '#CD7F32'][u.r-1] : 'rgba(255,255,255,0.3)' }}>{u.r <= 3 ? ['🥇','🥈','🥉'][u.r-1] : `#${u.r}`}</Txt>
+              <Txt style={{ fontSize: 16 }}>{u.av}</Txt>
+              <Txt style={{ flex: 1, fontSize: 13, fontWeight: u.me ? '800' : '600', color: u.me ? '#6C5CE7' : '#fff' }}>{u.n}</Txt>
+              <Txt style={{ fontSize: 14, fontWeight: '800', color: u.me ? '#6C5CE7' : 'rgba(255,255,255,0.5)' }}>{u.s}%</Txt>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  };
+
+  /* ═══ TAB: PROFILE ═══ */
+  const renderProfile = () => (
+    <View style={{ padding: 20 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 28 }}>
+        <View style={{ width: 66, height: 66, borderRadius: 33, backgroundColor: '#6C5CE7', alignItems: 'center', justifyContent: 'center' }}>
+          <Txt style={{ fontSize: 28 }}>⭐</Txt>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Txt style={{ fontSize: 20, fontWeight: '900' }}>Player_742</Txt>
+          <Txt style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>Member since Feb 2026</Txt>
+          <TouchableOpacity onPress={() => setPro(!pro)} style={{ marginTop: 6, alignSelf: 'flex-start', backgroundColor: pro ? 'rgba(108,92,231,0.2)' : '#6C5CE7', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 3 }}>
+            <Txt style={{ fontSize: 10, fontWeight: '800', color: pro ? '#6C5CE7' : '#fff' }}>✨ {pro ? 'PRO MEMBER' : 'UPGRADE TO PRO'}</Txt>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 28 }}>
+        {[{ l: 'Level', v: '14' }, { l: 'Streak', v: '3🔥' }, { l: 'Games', v: '187' }, { l: 'Duels', v: '12W' }].map(s => (
+          <View key={s.l} style={[st.card, { flex: 1, borderRadius: 12, padding: 12, alignItems: 'center' }]}>
+            <Txt style={{ fontSize: 16, fontWeight: '900' }}>{s.v}</Txt>
+            <Txt style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', fontWeight: '600', marginTop: 3 }}>{s.l}</Txt>
+          </View>
+        ))}
+      </View>
+
+      <View style={{ backgroundColor: 'rgba(0,230,118,0.08)', borderWidth: 1, borderColor: 'rgba(0,230,118,0.15)', borderRadius: 16, padding: 18, marginBottom: 28 }}>
+        <Txt style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', fontWeight: '600', letterSpacing: 1, marginBottom: 6 }}>YOUR MEMORY AGE</Txt>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          <Txt style={{ fontSize: 40, fontWeight: '900', color: '#00E676' }}>24</Txt>
+          <Txt style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)' }}>years old</Txt>
+        </View>
+        <Txt style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', marginTop: 3 }}>Better than 73% of users your age</Txt>
+      </View>
+
+      <Txt style={{ fontSize: 12, fontWeight: '600', letterSpacing: 2, color: 'rgba(255,255,255,0.4)', marginBottom: 12 }}>ACHIEVEMENTS</Txt>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 28 }}>
+        {ACHS.map((a, i) => (
+          <View key={i} style={[st.card, { width: '48%', borderRadius: 12, padding: 12, opacity: a.ok ? 1 : 0.4, borderColor: a.ok ? 'rgba(108,92,231,0.2)' : 'rgba(255,255,255,0.06)' }]}>
+            <Txt style={{ fontSize: 22, marginBottom: 6 }}>{a.i}</Txt>
+            <Txt style={{ fontSize: 12, fontWeight: '700' }}>{a.n}</Txt>
+            <Txt style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', marginTop: 2 }}>{a.d}</Txt>
+            {a.ok && <Txt style={{ fontSize: 9, color: '#00E676', fontWeight: '700', marginTop: 5 }}>✓ UNLOCKED</Txt>}
+          </View>
+        ))}
+      </View>
+
+      <Txt style={{ fontSize: 12, fontWeight: '600', letterSpacing: 2, color: 'rgba(255,255,255,0.4)', marginBottom: 12 }}>SETTINGS</Txt>
+      <View style={[st.card, { borderRadius: 14, overflow: 'hidden', marginBottom: 20 }]}>
+        {[{ l: 'Notifications', v: notif, set: setNotif, ic: '🔔' }, { l: 'Sound', v: sound, set: setSound, ic: '🔊' }, { l: 'Haptics', v: hapticOn, set: setHapticOn, ic: '📳' }].map((x, i) => (
+          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13, paddingHorizontal: 14, borderBottomWidth: i < 2 ? 1 : 0, borderBottomColor: 'rgba(255,255,255,0.04)' }}>
+            <Txt style={{ fontSize: 16 }}>{x.ic}</Txt>
+            <Txt style={{ flex: 1, fontSize: 14, fontWeight: '600' }}>{x.l}</Txt>
+            <Switch value={x.v} onValueChange={x.set} trackColor={{ false: 'rgba(255,255,255,0.1)', true: '#6C5CE7' }} thumbColor='#fff' />
+          </View>
+        ))}
+      </View>
+
+      <View style={[st.card, { borderRadius: 14, overflow: 'hidden', marginBottom: 24 }]}>
+        {[{ic:'⭐',t:'Rate App'},{ic:'📤',t:'Share'},{ic:'🔒',t:'Privacy'},{ic:'📄',t:'Terms'},{ic:'💬',t:'Support'}].map((l, i) => (
+          <TouchableOpacity key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, paddingHorizontal: 14, borderBottomWidth: i < 4 ? 1 : 0, borderBottomColor: 'rgba(255,255,255,0.04)' }}>
+            <Txt style={{ fontSize: 14 }}>{l.ic}</Txt>
+            <Txt style={{ flex: 1, fontSize: 13, fontWeight: '600' }}>{l.t}</Txt>
+            <Txt style={{ color: 'rgba(255,255,255,0.15)' }}>›</Txt>
           </TouchableOpacity>
         ))}
+      </View>
+
+      <Txt style={{ textAlign: 'center', fontSize: 11, color: 'rgba(255,255,255,0.15)' }}>Memory Trace v1.0.0</Txt>
+    </View>
+  );
+
+  /* ═══ MAIN LAYOUT ═══ */
+  return (
+    <View style={{ flex: 1, backgroundColor: '#0A0A1A' }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 10, paddingTop: 70 }}>
+        {tab === 'home' && renderHome()}
+        {tab === 'stats' && renderStats()}
+        {tab === 'duel' && renderDuel()}
+        {tab === 'profile' && renderProfile()}
       </ScrollView>
 
-      <View style={styles.tabBar}>
+      <View style={st.tabBar}>
         {[{ key: 'home', icon: '🏠' }, { key: 'stats', icon: '📊' }, { key: 'duel', icon: '⚔️' }, { key: 'profile', icon: '👤' }].map(t => (
-          <TouchableOpacity key={t.key} onPress={() => setTab(t.key)} style={{ alignItems: 'center' }}>
-            <Text style={{ fontSize: 20, opacity: tab === t.key ? 1 : 0.35 }}>{t.icon}</Text>
-            <Text style={{ fontSize: 10, fontWeight: '700', color: tab === t.key ? '#6C5CE7' : '#fff' }}>{t.key}</Text>
+          <TouchableOpacity key={t.key} onPress={() => setTab(t.key)} style={{ alignItems: 'center', paddingHorizontal: 12, paddingVertical: 4 }}>
+            <Txt style={{ fontSize: 20, opacity: tab === t.key ? 1 : 0.35 }}>{t.icon}</Txt>
+            <Txt style={{ fontSize: 10, fontWeight: '700', color: tab === t.key ? '#6C5CE7' : '#fff', textTransform: 'capitalize' }}>{t.key}</Txt>
           </TouchableOpacity>
         ))}
       </View>
@@ -350,7 +631,7 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
+const st = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0A0A1A', paddingTop: 40, alignItems: 'center' },
   header: { width: '100%', maxWidth: 420, paddingHorizontal: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   level: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
@@ -360,5 +641,5 @@ const styles = StyleSheet.create({
   largeCard: { backgroundColor: 'rgba(108,92,231,0.08)', borderRadius: 20, padding: 16, borderWidth: 1, borderColor: 'rgba(108,92,231,0.12)' },
   statCard: { flex: 1, borderRadius: 12, padding: 12, marginHorizontal: 6, alignItems: 'center' },
   primaryBtn: { padding: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  tabBar: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)', flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 12, backgroundColor: '#0A0A1A' },
+  tabBar: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)', flexDirection: 'row', justifyContent: 'space-around', paddingTop: 8, paddingBottom: 34, backgroundColor: '#0A0A1A' },
 });
