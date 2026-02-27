@@ -188,6 +188,8 @@ export default function App() {
   const [memScore, setMemScore] = useState(742);
   const [sIdx, setSIdx] = useState(0);
   const [sPats, setSPats] = useState([]);
+  const speedLevelRef = useRef(0);
+  const speedScoresRef = useRef([]);
   const [patternOpacity, setPatternOpacity] = useState(1);
   const [ghostOpacity, setGhostOpacity] = useState(0);
   const [resultProg, setResultProg] = useState(0);
@@ -213,9 +215,17 @@ export default function App() {
   const ghostAnim = useRef(new Animated.Value(0)).current;
   const resultAnim = useRef(new Animated.Value(0)).current;
 
-  const SIZE = Math.min(SCREEN_W - sp(32), IS_TABLET ? 620 : 440);
-  const DRAW_H = SIZE + sp(70);
+  const SIZE = Math.min(SCREEN_W - sp(32), IS_TABLET ? 820 : 440);
+  const DRAW_H = IS_TABLET ? SIZE - 200 + sp(70) : SIZE + sp(70);
   const CIRC = 2 * Math.PI * sp(48);
+  const SPEED_LEVELS = [2, 3, 5, 6];
+
+  const makePattern = (fn) => {
+    const pts = fn(SIZE);
+    if (DRAW_H >= SIZE) return pts;
+    const scaleY = DRAW_H / SIZE;
+    return pts.map(([x, y]) => [x, y * scaleY]);
+  };
 
   useEffect(() => {
     const fadeId = fadeAnim.addListener(({ value }) => setPatternOpacity(value));
@@ -247,12 +257,17 @@ export default function App() {
     setResultProg(0);
     setSIdx(0);
 
-    const p = existingPattern || (PATTERNS[m.id] || PATTERNS.memory)[Math.floor(Math.random() * (PATTERNS[m.id] || PATTERNS.memory).length)](SIZE);
+    const pats = PATTERNS[m.id] || PATTERNS.memory;
+    const raw = existingPattern || pats[Math.floor(Math.random() * pats.length)](SIZE);
+    const p = existingPattern ? raw : makePattern(() => raw);
     setPattern(p);
 
     if (m.id === 'speed') {
-      const all = PATTERNS.speed.map(fn => fn(SIZE));
+      const count = SPEED_LEVELS[Math.min(speedLevelRef.current, SPEED_LEVELS.length - 1)];
+      const shuffled = [...PATTERNS.speed].sort(() => Math.random() - 0.5);
+      const all = shuffled.slice(0, count).map(fn => makePattern(fn));
       setSPats(all);
+      speedScoresRef.current = [];
       let i = 0;
       const next = () => {
         if (i < all.length) {
@@ -316,8 +331,23 @@ export default function App() {
   const onResponderEnd = () => {
     if (!drawing) return;
     setDrawing(false);
-    if (mode?.id === 'speed' && sIdx < sPats.length - 1) {
-      setSIdx(i => i + 1); setPattern(sPats[sIdx + 1]); setDrawn([]); return;
+    if (mode?.id === 'speed') {
+      const shapeScore = calcScore(pattern, drawn, SIZE);
+      speedScoresRef.current = [...speedScoresRef.current, shapeScore];
+      if (sIdx < sPats.length - 1) {
+        setSIdx(i => i + 1); setPattern(sPats[sIdx + 1]); setDrawn([]); return;
+      }
+      // Last shape — compute average
+      const avg = Math.round(speedScoresRef.current.reduce((a, b) => a + b, 0) / speedScoresRef.current.length);
+      setScore(avg);
+      setPhase('result');
+      if (avg >= 60) {
+        setMemScore(prev => prev + Math.floor(avg / 10));
+        if (speedLevelRef.current < SPEED_LEVELS.length - 1) speedLevelRef.current += 1;
+      }
+      Animated.timing(resultAnim, { toValue: avg / 100, duration: 800, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+      triggerEffects(avg);
+      return;
     }
     const target = mode?.id === 'mirror' ? [...pattern, ...pattern.map(p => [SIZE - p[0], p[1]])] : pattern;
     const s = calcScore(target, drawn, SIZE);
@@ -370,7 +400,7 @@ export default function App() {
     ];
     return (
       <View style={{ flex: 1, backgroundColor: '#1B0843', paddingTop: sp(70), paddingHorizontal: sp(24) }}>
-        <View style={{ maxWidth: IS_TABLET ? 600 : undefined, alignSelf: IS_TABLET ? 'center' : undefined, width: IS_TABLET ? '100%' : undefined }}>
+        <View style={{ maxWidth: IS_TABLET ? 800 : undefined, alignSelf: IS_TABLET ? 'center' : undefined, width: IS_TABLET ? '100%' : undefined }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: sp(20) }}>
           <TouchableOpacity onPress={() => setOnboardStep(0)} style={{ width: sp(44), height: sp(44), borderRadius: sp(22), backgroundColor: 'rgba(108,92,231,0.25)', alignItems: 'center', justifyContent: 'center' }}>
             <Txt style={{ fontSize: fs(20) }}>‹</Txt>
@@ -413,7 +443,7 @@ export default function App() {
     ];
     return (
       <View style={{ flex: 1, backgroundColor: '#1B0843', paddingTop: sp(70), paddingHorizontal: sp(24) }}>
-        <View style={{ maxWidth: IS_TABLET ? 600 : undefined, alignSelf: IS_TABLET ? 'center' : undefined, width: IS_TABLET ? '100%' : undefined }}>
+        <View style={{ maxWidth: IS_TABLET ? 800 : undefined, alignSelf: IS_TABLET ? 'center' : undefined, width: IS_TABLET ? '100%' : undefined }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: sp(20) }}>
           <TouchableOpacity onPress={() => setOnboardStep(1)} style={{ width: sp(44), height: sp(44), borderRadius: sp(22), backgroundColor: 'rgba(108,92,231,0.25)', alignItems: 'center', justifyContent: 'center' }}>
             <Txt style={{ fontSize: fs(20) }}>‹</Txt>
@@ -459,7 +489,7 @@ export default function App() {
     ];
     return (
       <View style={{ flex: 1, backgroundColor: '#1B0843', paddingTop: sp(70), paddingHorizontal: sp(24) }}>
-        <View style={{ maxWidth: IS_TABLET ? 600 : undefined, alignSelf: IS_TABLET ? 'center' : undefined, width: IS_TABLET ? '100%' : undefined }}>
+        <View style={{ maxWidth: IS_TABLET ? 800 : undefined, alignSelf: IS_TABLET ? 'center' : undefined, width: IS_TABLET ? '100%' : undefined }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: sp(20) }}>
           <TouchableOpacity onPress={() => setOnboardStep(2)} style={{ width: sp(44), height: sp(44), borderRadius: sp(22), backgroundColor: 'rgba(108,92,231,0.25)', alignItems: 'center', justifyContent: 'center' }}>
             <Txt style={{ fontSize: fs(20) }}>‹</Txt>
@@ -554,11 +584,11 @@ export default function App() {
 
             <View style={{ flexDirection: 'row', marginTop: sp(12), width: '100%', gap: sp(8) }}>
               <TouchableOpacity onPress={() => startRound(mode, pattern)} style={[st.primaryBtn, { backgroundColor: mode?.color || '#6C5CE7', flex: 1 }]}>
-                <Txt style={{ color: '#fff', fontWeight: '800' }}>Try Again</Txt>
+                <Txt style={{ color: '#fff', fontWeight: '800', fontSize: fs(16) }}>Try Again</Txt>
               </TouchableOpacity>
               {score >= passThreshold && (
                 <TouchableOpacity onPress={() => play(mode)} style={[st.primaryBtn, { backgroundColor: '#00E676', flex: 1 }]}>
-                  <Txt style={{ color: '#0A0A1A', fontWeight: '800' }}>Next →</Txt>
+                  <Txt style={{ color: '#0A0A1A', fontWeight: '800', fontSize: fs(16) }}>Next →</Txt>
                 </TouchableOpacity>
               )}
             </View>
@@ -990,7 +1020,7 @@ export default function App() {
           </View>
 
           {/* Pricing section */}
-          <View style={{ padding: sp(20), maxWidth: IS_TABLET ? 600 : undefined, alignSelf: IS_TABLET ? 'center' : undefined, width: IS_TABLET ? '100%' : undefined }}>
+          <View style={{ padding: sp(20), maxWidth: IS_TABLET ? 800 : undefined, alignSelf: IS_TABLET ? 'center' : undefined, width: IS_TABLET ? '100%' : undefined }}>
             <Txt style={{ color: '#00E676', fontWeight: '800', fontSize: fs(16), textAlign: 'center', marginBottom: sp(16) }}>Nothing to pay today</Txt>
 
             {/* Plan toggle */}
@@ -1058,7 +1088,7 @@ export default function App() {
             </View>
           </View>
 
-          <View style={{ padding: sp(20), maxWidth: IS_TABLET ? 600 : undefined, alignSelf: IS_TABLET ? 'center' : undefined, width: IS_TABLET ? '100%' : undefined }}>
+          <View style={{ padding: sp(20), maxWidth: IS_TABLET ? 800 : undefined, alignSelf: IS_TABLET ? 'center' : undefined, width: IS_TABLET ? '100%' : undefined }}>
             {/* Build your streak card */}
             <View style={{ backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: sp(18), padding: sp(16), flexDirection: 'row', alignItems: 'center', gap: sp(12), marginBottom: sp(16) }}>
               <View style={{ width: sp(42), height: sp(42), borderRadius: sp(21), backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' }}>
@@ -1144,7 +1174,7 @@ export default function App() {
   /* ═══ MAIN LAYOUT ═══ */
   return (
     <View style={{ flex: 1, backgroundColor: '#0A0A1A' }}>
-      <ScrollView ref={mainScrollRef} contentContainerStyle={{ paddingBottom: sp(10), paddingTop: sp(70), maxWidth: IS_TABLET ? 700 : undefined, alignSelf: IS_TABLET ? 'center' : undefined, width: IS_TABLET ? '100%' : undefined }}>
+      <ScrollView ref={mainScrollRef} contentContainerStyle={{ paddingBottom: sp(10), paddingTop: sp(70), maxWidth: IS_TABLET ? 960 : undefined, alignSelf: IS_TABLET ? 'center' : undefined, width: IS_TABLET ? '100%' : undefined }}>
         {tab === 'home' && renderHome()}
         {tab === 'stats' && renderStats()}
         {tab === 'duel' && renderDuel()}
@@ -1195,7 +1225,7 @@ export default function App() {
 
 const st = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0A0A1A', paddingTop: sp(70), alignItems: 'center' },
-  header: { width: '100%', maxWidth: IS_TABLET ? 660 : 420, paddingHorizontal: sp(20), flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: sp(6) },
+  header: { width: '100%', maxWidth: IS_TABLET ? 920 : 420, paddingHorizontal: sp(20), flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: sp(6) },
   level: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: sp(8), paddingHorizontal: sp(10), paddingVertical: sp(4) },
   badge: { backgroundColor: 'rgba(108,92,231,0.12)', borderRadius: sp(20), paddingHorizontal: sp(14), paddingVertical: sp(6) },
   svgWrap: { backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: sp(24), borderWidth: 2, overflow: 'hidden' },
