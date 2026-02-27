@@ -195,6 +195,10 @@ export default function App() {
   const [showStreak, setShowStreak] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
   const [planType, setPlanType] = useState('yearly');
+  const [onboardStep, setOnboardStep] = useState(0); // 0=splash, 1=age, 2=rating, 3=interests, -1=done
+  const [onboardAge, setOnboardAge] = useState(null);
+  const [onboardRating, setOnboardRating] = useState(null);
+  const [onboardInterest, setOnboardInterest] = useState(null);
 
   const timers = useRef({});
   const mainScrollRef = useRef(null);
@@ -335,6 +339,145 @@ export default function App() {
 
   const sColor = score >= 80 ? '#00E676' : score >= 50 ? '#FFD600' : '#FF5252';
   const dash = CIRC * resultProg;
+
+  /* ═══ ONBOARDING ═══ */
+  if (onboardStep === 0) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#1B0843', alignItems: 'center', justifyContent: 'center' }}>
+        <Txt style={{ fontSize: 48 }}>🧠</Txt>
+        <Txt style={{ fontSize: 36, fontWeight: '900', marginTop: 16, letterSpacing: 1 }}>Memory Trace</Txt>
+        <TouchableOpacity onPress={() => setOnboardStep(1)} style={{ position: 'absolute', bottom: 80, backgroundColor: 'rgba(108,92,231,0.4)', borderRadius: 30, paddingHorizontal: 40, paddingVertical: 16 }}>
+          <Txt style={{ fontSize: 16, fontWeight: '800' }}>Get Started</Txt>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (onboardStep === 1) {
+    const ages = [
+      { label: 'Under 25', icon: '🐣' },
+      { label: '25 - 34', icon: '🐥' },
+      { label: '35 - 44', icon: '🐨' },
+      { label: '45 - 54', icon: '🐢' },
+      { label: '55+', icon: '🦉' },
+    ];
+    return (
+      <View style={{ flex: 1, backgroundColor: '#1B0843', paddingTop: 70, paddingHorizontal: 24 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 20 }}>
+          <TouchableOpacity onPress={() => setOnboardStep(0)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(108,92,231,0.25)', alignItems: 'center', justifyContent: 'center' }}>
+            <Txt style={{ fontSize: 20 }}>‹</Txt>
+          </TouchableOpacity>
+          <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(108,92,231,0.3)', marginLeft: 16 }}>
+            <View style={{ width: '25%', height: '100%', borderRadius: 3, backgroundColor: '#E8566D' }} />
+          </View>
+        </View>
+
+        <Txt style={{ fontSize: 26, fontWeight: '900', marginBottom: 8 }}>How old are you?</Txt>
+        <Txt style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', marginBottom: 28 }}>This helps us personalize your training</Txt>
+
+        {ages.map(a => {
+          const sel = onboardAge === a.label;
+          return (
+            <TouchableOpacity key={a.label} onPress={() => setOnboardAge(a.label)} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: sel ? 'rgba(108,92,231,0.3)' : 'rgba(108,92,231,0.15)', borderRadius: 22, padding: 18, marginBottom: 12, borderWidth: 2, borderColor: sel ? '#00E676' : 'transparent' }}>
+              <Txt style={{ fontSize: 28, marginRight: 14 }}>{a.icon}</Txt>
+              <Txt style={{ fontSize: 16, fontWeight: '700' }}>{a.label}</Txt>
+            </TouchableOpacity>
+          );
+        })}
+
+        {onboardAge && (
+          <TouchableOpacity onPress={() => setOnboardStep(2)} style={{ position: 'absolute', bottom: 50, left: 24, right: 24, padding: 18, borderRadius: 28, alignItems: 'center', backgroundColor: '#5B4FCF' }}>
+            <Txt style={{ fontSize: 17, fontWeight: '800' }}>Continue</Txt>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  }
+
+  if (onboardStep === 2) {
+    const ratings = [
+      { label: 'Very Poor', stars: 1 },
+      { label: 'Poor', stars: 2 },
+      { label: 'Fair', stars: 3 },
+      { label: 'Good', stars: 4 },
+      { label: 'Excellent', stars: 5 },
+    ];
+    return (
+      <View style={{ flex: 1, backgroundColor: '#1B0843', paddingTop: 70, paddingHorizontal: 24 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 20 }}>
+          <TouchableOpacity onPress={() => setOnboardStep(1)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(108,92,231,0.25)', alignItems: 'center', justifyContent: 'center' }}>
+            <Txt style={{ fontSize: 20 }}>‹</Txt>
+          </TouchableOpacity>
+          <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(108,92,231,0.3)', marginLeft: 16 }}>
+            <View style={{ width: '50%', height: '100%', borderRadius: 3, backgroundColor: '#E8566D' }} />
+          </View>
+        </View>
+
+        <Txt style={{ fontSize: 26, fontWeight: '900', marginBottom: 8, textAlign: 'center' }}>How would you rate your{'\n'}overall memory?</Txt>
+        <Txt style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', marginBottom: 28, textAlign: 'center' }}>This helps us set your difficulty level</Txt>
+
+        {ratings.map(r => {
+          const sel = onboardRating === r.label;
+          return (
+            <TouchableOpacity key={r.label} onPress={() => setOnboardRating(r.label)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: sel ? 'rgba(108,92,231,0.3)' : 'rgba(108,92,231,0.15)', borderRadius: 22, padding: 18, marginBottom: 12, borderWidth: 2, borderColor: sel ? '#00E676' : 'transparent' }}>
+              <Txt style={{ fontSize: 16, fontWeight: '700' }}>{r.label}</Txt>
+              <View style={{ flexDirection: 'row', gap: 4 }}>
+                {[1, 2, 3, 4, 5].map(s => (
+                  <Txt key={s} style={{ fontSize: 20 }}>{s <= r.stars ? '⭐' : '★'}</Txt>
+                ))}
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+
+        {onboardRating && (
+          <TouchableOpacity onPress={() => setOnboardStep(3)} style={{ position: 'absolute', bottom: 50, left: 24, right: 24, padding: 18, borderRadius: 28, alignItems: 'center', backgroundColor: '#5B4FCF' }}>
+            <Txt style={{ fontSize: 17, fontWeight: '800' }}>Continue</Txt>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  }
+
+  if (onboardStep === 3) {
+    const interests = [
+      { label: 'Pattern Memory', icon: '🧩' },
+      { label: 'Speed Training', icon: '⚡' },
+      { label: 'Brain Games', icon: '🧠' },
+      { label: 'Focus & Attention', icon: '🎯' },
+    ];
+    return (
+      <View style={{ flex: 1, backgroundColor: '#1B0843', paddingTop: 70, paddingHorizontal: 24 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 20 }}>
+          <TouchableOpacity onPress={() => setOnboardStep(2)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(108,92,231,0.25)', alignItems: 'center', justifyContent: 'center' }}>
+            <Txt style={{ fontSize: 20 }}>‹</Txt>
+          </TouchableOpacity>
+          <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(108,92,231,0.3)', marginLeft: 16 }}>
+            <View style={{ width: '75%', height: '100%', borderRadius: 3, backgroundColor: '#E8566D' }} />
+          </View>
+        </View>
+
+        <Txt style={{ fontSize: 26, fontWeight: '900', marginBottom: 8 }}>What are you interested in?</Txt>
+        <Txt style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', marginBottom: 28 }}>Choose what excites you most</Txt>
+
+        {interests.map(i => {
+          const sel = onboardInterest === i.label;
+          return (
+            <TouchableOpacity key={i.label} onPress={() => setOnboardInterest(i.label)} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: sel ? 'rgba(108,92,231,0.3)' : 'rgba(108,92,231,0.15)', borderRadius: 22, padding: 18, marginBottom: 12, borderWidth: 2, borderColor: sel ? '#00E676' : 'transparent' }}>
+              <Txt style={{ fontSize: 28, marginRight: 14 }}>{i.icon}</Txt>
+              <Txt style={{ fontSize: 16, fontWeight: '700' }}>{i.label}</Txt>
+            </TouchableOpacity>
+          );
+        })}
+
+        {onboardInterest && (
+          <TouchableOpacity onPress={() => setOnboardStep(-1)} style={{ position: 'absolute', bottom: 50, left: 24, right: 24, padding: 18, borderRadius: 28, alignItems: 'center', backgroundColor: '#5B4FCF' }}>
+            <Txt style={{ fontSize: 17, fontWeight: '800' }}>Continue</Txt>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  }
 
   /* ═══ GAME SCREEN ═══ */
   if (gameActive) return (
@@ -535,6 +678,10 @@ export default function App() {
           </View>
         );
       })()}
+
+      <TouchableOpacity onPress={() => setOnboardStep(0)} style={{ marginTop: 40, alignSelf: 'center' }}>
+        <Txt style={{ color: 'rgba(255,255,255,0.25)', fontSize: 12 }}>Preview Onboarding</Txt>
+      </TouchableOpacity>
     </View>
   );
 
